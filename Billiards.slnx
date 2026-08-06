@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Billiards.Web/Billiards.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Billiards.Tests/Billiards.Tests.csproj" />
+  </Folder>
+</Solution>

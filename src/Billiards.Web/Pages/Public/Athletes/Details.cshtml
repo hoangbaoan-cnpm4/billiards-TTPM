@@ -1,0 +1,154 @@
+@page "/Athletes/{id:guid}"
+@model Billiards.Web.Pages.Public.Athletes.DetailsModel
+@{
+    ViewData["Title"] = $"Hồ sơ {Model?.Athlete?.DisplayName}";
+}
+
+<div class="mb-6">
+    <a href="/Rankings" class="inline-flex items-center text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-[var(--color-primary)] dark:hover:text-[var(--color-tertiary)] transition-colors">
+        <i class="bi bi-arrow-left mr-2"></i> Quay lại Bảng xếp hạng
+    </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <!-- Cột Thông tin -->
+    <div class="lg:col-span-1">
+        <div class="tactile-card rounded-xl p-8 flex flex-col items-center justify-center text-center shadow-sm relative overflow-hidden">
+            <div class="w-24 h-24 bg-gray-100 dark:bg-slate-700 rounded-full flex items-center justify-center mb-4 text-[var(--color-primary)] dark:text-[var(--color-tertiary)] shadow-inner">
+                <i class="bi bi-person-fill text-5xl"></i>
+            </div>
+            
+            <h2 class="text-2xl font-extrabold text-gray-900 dark:text-white mb-6">@Model?.Athlete?.DisplayName</h2>
+            
+            <div class="mb-8 w-full">
+                <div class="inline-flex flex-col items-center justify-center bg-primary text-white dark:text-gray-900 rounded-lg p-4 w-full shadow-md shadow-green-500/30">
+                    <span class="text-sm font-bold uppercase tracking-wider opacity-80 mb-1">Rating</span>
+                    <span class="text-4xl font-black">@Model.Athlete.GlobalRating</span>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 w-full mb-6">
+                <div class="bg-gray-50 dark:bg-slate-800/80 rounded-lg p-4">
+                    <div class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1">Hạng (Rank)</div>
+                    <div class="text-2xl font-extrabold text-gray-900 dark:text-white">#@Model.Rank</div>
+                </div>
+                <div class="bg-gray-50 dark:bg-slate-800/80 rounded-lg p-4">
+                    <div class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1">Tổng trận</div>
+                    <div class="text-2xl font-extrabold text-gray-900 dark:text-white">@Model.TotalMatches</div>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 w-full">
+                <div class="bg-primary/10 dark:bg-primary rounded-lg p-4 border border-primary dark:border-primary/50">
+                    <div class="text-xs font-bold text-primary dark:text-white uppercase mb-1">Thắng</div>
+                    <div class="text-2xl font-extrabold text-primary dark:text-white">@Model.TotalWins</div>
+                </div>
+                <div class="bg-error/10 dark:bg-error rounded-lg p-4 border border-error dark:border-error">
+                    <div class="text-xs font-bold text-error dark:text-red-400 uppercase mb-1">Thua</div>
+                    <div class="text-2xl font-extrabold text-error dark:text-red-400">@Model.TotalLosses</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cột Lịch sử -->
+    <div class="lg:col-span-2" x-data="{ tab: 'matches' }">
+        <div class="flex gap-2 mb-6 border-b border-gray-200 dark:border-gray-700">
+            <button @@click="tab = 'matches'" :class="{ 'border-b-2 border-[var(--color-primary)] text-[var(--color-primary)] dark:text-[var(--color-tertiary)]': tab === 'matches', 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300': tab !== 'matches' }" class="px-6 py-3 font-bold text-sm transition-colors focus:outline-none">
+                20 trận gần nhất
+            </button>
+            <button @@click="tab = 'tournaments'" :class="{ 'border-b-2 border-[var(--color-primary)] text-[var(--color-primary)] dark:text-[var(--color-tertiary)]': tab === 'tournaments', 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300': tab !== 'tournaments' }" class="px-6 py-3 font-bold text-sm transition-colors focus:outline-none">
+                Giải đấu tham gia
+            </button>
+        </div>
+        
+        <div class="tactile-card rounded-lg overflow-hidden shadow-sm">
+            
+            <!-- Matches Tab -->
+            <div x-show="tab === 'matches'" x-transition.opacity class="p-0">
+                @if (!Model.RecentMatches.Any())
+                {
+                    <div class="text-center py-12 px-4 text-gray-500 dark:text-gray-400 font-medium">
+                        <i class="bi bi-calendar-x text-4xl mb-3 block opacity-50"></i>
+                        Chưa có trận đấu chính thức nào.
+                    </div>
+                }
+                else
+                {
+                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                        @foreach (var m in Model.RecentMatches)
+                        {
+                            var isP1 = m.Player1?.AthleteId == Model.Athlete.Id;
+                            var myScore = isP1 ? (m.Player1Score + (m.Player1Handicap ?? 0)) : (m.Player2Score + (m.Player2Handicap ?? 0));
+                            var opScore = isP1 ? (m.Player2Score + (m.Player2Handicap ?? 0)) : (m.Player1Score + (m.Player1Handicap ?? 0));
+                            var opName = isP1 ? m.Player2?.Athlete?.DisplayName : m.Player1?.Athlete?.DisplayName;
+                            
+                            var isWin = false;
+                            if (m.WinnerId.HasValue)
+                            {
+                                var myEntrantId = isP1 ? m.Player1Id : m.Player2Id;
+                                isWin = m.WinnerId.Value == myEntrantId;
+                            }
+
+                            <div class="p-4 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors flex justify-between items-center group">
+                                <div class="flex items-center gap-3">
+                                    @if (isWin)
+                                    {
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary dark:bg-primary/20 dark:text-white text-lg shadow-sm" title="Thắng"><i class="bi bi-check-lg"></i></span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-error/10 text-error dark:bg-error/20 dark:text-red-400 text-lg shadow-sm" title="Thua"><i class="bi bi-x-lg"></i></span>
+                                    }
+                                    <div class="font-bold text-gray-900 dark:text-white">
+                                        <span class="text-gray-500 dark:text-gray-400 font-medium text-sm mr-1">vs</span> @opName
+                                    </div>
+                                </div>
+                                <div class="text-xl font-black tracking-tight">
+                                    <span class="@(isWin ? "text-primary dark:text-white" : "text-gray-400 dark:text-gray-600")">@myScore</span>
+                                    <span class="text-gray-300 dark:text-gray-600 mx-1">-</span>
+                                    <span class="@(!isWin ? "text-primary dark:text-white" : "text-gray-400 dark:text-gray-600")">@opScore</span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- Tournaments Tab -->
+            <div x-show="tab === 'tournaments'" style="display: none;" x-transition.opacity class="p-0">
+                @if (!Model.Tournaments.Any())
+                {
+                    <div class="text-center py-12 px-4 text-gray-500 dark:text-gray-400 font-medium">
+                        <i class="bi bi-trophy text-4xl mb-3 block opacity-50"></i>
+                        Chưa tham gia giải đấu nào.
+                    </div>
+                }
+                else
+                {
+                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                        @foreach (var t in Model.Tournaments)
+                        {
+                            <a href="/Tournaments/@t.Slug" class="flex justify-between items-center p-4 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors group">
+                                <div>
+                                    <div class="font-bold text-gray-900 dark:text-white text-lg group-hover:text-[var(--color-primary)] dark:group-hover:text-[var(--color-tertiary)] transition-colors">@t.Name</div>
+                                    <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-gray-300">@t.GameType</span>
+                                        <span>•</span>
+                                        <i class="bi bi-calendar-event"></i> @(t.ExpectedStartDate?.ToString("dd/MM/yyyy") ?? "N/A")
+                                    </div>
+                                </div>
+                                <div class="text-gray-400 group-hover:text-[var(--color-primary)] dark:group-hover:text-[var(--color-tertiary)] transition-colors">
+                                    <i class="bi bi-chevron-right text-xl"></i>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+
+        </div>
+    </div>
+</div>
+
+

@@ -1,0 +1,131 @@
+@page "/management/tournaments/{id:int}/schedule"
+@model Billiards.Web.Pages.Management.Tournaments.ScheduleModel
+@{
+    ViewData["Title"] = "Quản lý Lịch thi đấu - " + Model.Tournament.Name;
+}
+
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="mb-4 md:mb-0">
+        <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-2">Lịch thi đấu (Schedule)</h1>
+        <div class="text-sm font-medium text-gray-500 dark:text-gray-400">@Model.Tournament.Name</div>
+    </div>
+    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors">
+        <i class="bi bi-house mr-1"></i> Trở về Dashboard
+    </a>
+</div>
+
+<partial name="_WorkspaceNav" model="Model.Tournament.Id" />
+
+
+
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-8">
+    <div class="lg:col-span-4">
+        <div class="tactile-card rounded-lg overflow-hidden shadow-sm lg:sticky lg:top-24">
+            <div class="bg-gray-100/50 dark:bg-slate-800/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h5 class="text-lg font-bold text-gray-900 dark:text-white m-0"><i class="bi bi-magic mr-2 text-[var(--color-primary)]"></i>Xếp lịch Tự động</h5>
+            </div>
+            <div class="p-6">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Hệ thống sẽ xếp mỗi vòng (lượt) thi đấu vào 1 ngày riêng biệt nối tiếp nhau, bắt đầu từ ngày bạn chọn.</p>
+                <form method="post" asp-page-handler="AutoSchedule" class="space-y-4">
+                    <div class="space-y-2">
+                        <label asp-for="AutoStartDate" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Ngày bắt đầu giải</label>
+                        <input asp-for="AutoStartDate" type="date" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required />
+                    </div>
+                    <div class="space-y-2">
+                        <label asp-for="AutoStartTime" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Giờ bắt đầu mỗi ngày</label>
+                        <input asp-for="AutoStartTime" type="time" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required />
+                    </div>
+                    <label class="flex items-center mt-2 cursor-pointer w-fit">
+                        <input asp-for="SkipWeekends" type="checkbox" class="w-5 h-5 text-[var(--color-primary)] bg-gray-100 border-gray-300 rounded focus:ring-[var(--color-primary)] dark:focus:ring-[var(--color-primary)] dark:ring-offset-gray-800 focus:ring-2 dark:bg-slate-700 dark:border-gray-600 cursor-pointer" />
+                        <span class="ml-2 text-sm font-bold text-gray-900 dark:text-gray-300">Bỏ qua Thứ 7 & Chủ Nhật</span>
+                    </label>
+                    <div class="pt-4">
+                        <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white px-6 py-3 rounded-xl font-bold hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Toàn bộ lịch thi đấu cũ sẽ bị ghi đè. Bạn có chắc không?', true);">
+                            Thực thi Auto-Schedule
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="lg:col-span-8">
+        @if (Model.Matches.Any())
+        {
+            <form method="post" asp-page-handler="SaveManual" x-data="{ isFormDirty: false }" @@submit="window.onbeforeunload = null" @@input="isFormDirty = true" x-init="$watch('isFormDirty', val => { window.onbeforeunload = val ? () => 'Có thay đổi chưa lưu' : null })" class="tactile-card rounded-lg overflow-hidden shadow-sm relative">
+                <div class="bg-gray-100 dark:bg-slate-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center sticky top-16 z-20 shadow-sm">
+                    <h5 class="text-lg font-bold text-gray-900 dark:text-white m-0">Xếp lịch Thủ công</h5>
+                    <button type="submit" class="inline-flex justify-center items-center px-4 py-2 bg-[var(--color-secondary)] text-white rounded-xl font-bold text-sm shadow-md hover:bg-opacity-90 transition-all">
+                        <i class="bi bi-save mr-2"></i> Lưu thay đổi
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[600px]">
+                        <thead>
+                            <tr class="bg-gray-50 dark:bg-slate-800/80 text-gray-500 dark:text-gray-400 text-sm font-bold border-b border-gray-200 dark:border-gray-700">
+                                <th class="px-4 py-3 sticky left-0 z-10 bg-gray-50 dark:bg-slate-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Trận đấu</th>
+                                <th class="px-4 py-3 w-56">Ngày giờ dự kiến</th>
+                                <th class="px-4 py-3 w-40">Bàn</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                            @foreach (var stageGroup in Model.Matches.GroupBy(m => m.Stage))
+                            {
+                                <tr class="bg-indigo-50 dark:bg-indigo-900/20">
+                                    <td colspan="3" class="px-4 py-2 font-bold text-indigo-800 dark:text-indigo-300">
+                                        @stageGroup.Key.Name (Thứ tự: @stageGroup.Key.Sequence)
+                                    </td>
+                                </tr>
+                                @foreach (var match in stageGroup)
+                                {
+                                    <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors group" x-data="{ isRowDirty: false }" @@input="isRowDirty = true">
+                                        <td class="px-4 py-3 sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-gray-50 dark:group-hover:bg-slate-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] transition-colors">
+                                            <div class="text-xs font-bold text-gray-400 mb-1">
+                                                @(match.BracketNode != null ? "Nhánh: " + match.BracketNode : (match.Group != null ? "Bảng " + match.Group.Name : "Trận " + match.Id))
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-semibold text-gray-900 dark:text-white truncate max-w-[120px]">
+                                                    @(match.Player1?.Athlete?.DisplayName ?? "___")
+                                                </span>
+                                                <span class="text-gray-400 text-xs">vs</span>
+                                                <span class="font-semibold text-gray-900 dark:text-white truncate max-w-[120px]">
+                                                    @(match.Player2?.Athlete?.DisplayName ?? "___")
+                                                </span>
+                                            </div>
+                                            @if(match.StartedAtUtc != null)
+                                            {
+                                                <div class="text-[10px] text-[var(--color-primary)] font-bold mt-1">Đã bắt đầu lúc: @match.StartedAtUtc.Value.ToLocalTime().ToString("HH:mm dd/MM")</div>
+                                            }
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <input type="datetime-local" :class="isRowDirty ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/50' : 'border-gray-300 dark:border-gray-600'" class="block w-full rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-1.5 px-2 text-sm transition-colors" 
+                                                   name="ScheduledTimes[@match.Id]" 
+                                                   value="@(match.ScheduledTimeUtc.HasValue ? match.ScheduledTimeUtc.Value.ToLocalTime().ToString("yyyy-MM-ddTHH:mm") : "")" />
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <input type="text" :class="isRowDirty ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/50' : 'border-gray-300 dark:border-gray-600'" placeholder="vd: Bàn 1" class="block w-full rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-1.5 px-2 text-sm transition-colors" 
+                                                   name="TableNames[@match.Id]" 
+                                                   value="@Model.TableNames[match.Id]" />
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="text-center py-16 px-4 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-slate-900">
+                <i class="bi bi-calendar-x text-5xl text-gray-400 dark:text-gray-500 mb-4 inline-block"></i>
+                <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Chưa có trận đấu nào.</h4>
+                <p class="text-gray-500 dark:text-gray-400 font-medium mb-4">Bạn cần sinh sơ đồ nhánh đấu hoặc bảng đấu trước khi xếp lịch.</p>
+                <a href="/management/tournaments/@Model.Tournament.Id/stages" class="inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-bold rounded-xl text-white bg-[var(--color-primary)] hover:bg-opacity-90 transition-colors">
+                    Đến trang Vòng đấu <i class="bi bi-arrow-right ml-2"></i>
+                </a>
+            </div>
+        }
+    </div>
+</div>

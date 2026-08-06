@@ -1,0 +1,213 @@
+@page "/matches/{id:int}/live"
+@using Billiards.Web.Domain.Enums
+@model Billiards.Web.Pages.Public.Matches.LiveModel
+@{
+    ViewData["Title"] = "Live Score - " + Model.Match.BracketNode;
+}
+
+<div id="liveScoreContainer" class="relative min-h-[calc(100vh-80px)] w-full flex flex-col items-center justify-center -mt-6 py-8 px-4 transition-all duration-500 bg-[var(--bg-main)] text-[var(--text-main)] md:rounded-3xl overflow-hidden">
+    <!-- Background Decor Elements -->
+    <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 blur-[120px] rounded-full pointer-events-none z-0"></div>
+    <div class="absolute bottom-0 left-0 w-[500px] h-[500px] bg-secondary/5 blur-[120px] rounded-full pointer-events-none z-0"></div>
+
+    <!-- Fullscreen Button -->
+    <div class="absolute top-6 right-6 z-50">
+        <button type="button" onclick="toggleFullscreen()" class="w-12 h-12 flex items-center justify-center bg-[var(--card-bg)] hover:bg-gray-100 dark:hover:bg-gray-800 border border-[var(--card-border)] rounded-full text-[var(--text-main)] transition-colors shadow-sm" title="Toàn màn hình">
+            <i id="fullscreenIcon" class="bi bi-arrows-fullscreen text-xl"></i>
+        </button>
+    </div>
+
+    <div class="relative z-10 w-full max-w-7xl mx-auto flex flex-col items-center flex-grow justify-center">
+        <!-- Tournament Info -->
+        <div class="text-center mb-8 md:mb-12">
+            <h2 class="text-3xl md:text-5xl font-black text-primary mb-4 drop-shadow-sm">@Model.Tournament.Name</h2>
+            <h5 class="text-lg md:text-xl font-medium text-[var(--text-main)] opacity-80 mb-6 flex items-center justify-center gap-3">
+                <span class="bg-[var(--card-bg)] px-4 py-1.5 rounded-full border border-[var(--card-border)] shadow-sm">Vòng: <strong>@Model.Match.Stage.Name</strong></span>
+                <span class="bg-[var(--card-bg)] px-4 py-1.5 rounded-full border border-[var(--card-border)] shadow-sm">Trận: <strong>@Model.Match.BracketNode</strong></span>
+                <span id="liveTableBadge" class="bg-primary/10 text-primary border border-primary/20 px-4 py-1.5 rounded-full shadow-sm @(string.IsNullOrEmpty(Model.Match.TableName) ? "hidden" : "")">
+                    <i class="bi bi-display mr-1"></i> <strong id="tableNameText">@Model.Match.TableName</strong>
+                </span>
+            </h5>
+            <div class="flex justify-center items-center gap-3">
+                <span class="inline-flex items-center px-6 py-2 rounded-full text-base font-black bg-red-500 text-white shadow-md animate-pulse border border-red-600" id="liveBadge" style="display: none;">
+                    <span class="w-2.5 h-2.5 rounded-full bg-white me-2"></span> LIVE
+                </span>
+                <span class="inline-flex items-center px-6 py-2 rounded-full text-base font-black bg-[var(--card-bg)] border border-[var(--card-border)] shadow-sm uppercase tracking-widest" id="statusBadge">
+                    @Model.Match.Status.GetDisplayName()
+                </span>
+            </div>
+        </div>
+
+        <div class="w-full flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16">
+            <!-- Player 1 -->
+            <div class="flex-1 w-full flex flex-col items-center">
+                <h3 class="text-3xl md:text-5xl font-black mb-2 truncate max-w-full text-center" id="p1Name">@(Model.Match.Player1?.Athlete?.DisplayName ?? "Chưa xác định")</h3>
+                <p class="text-lg font-bold text-primary mb-6 text-center opacity-80">Hạng @(Model.Match.Player1?.FinalTier)</p>
+                <div class="w-full aspect-[4/3] max-w-[400px] flex items-center justify-center bg-[var(--card-bg)] border-t-8 border-primary rounded-3xl shadow-xl transition-transform duration-300 transform hover:scale-105 relative overflow-hidden group">
+                    <div class="absolute inset-0 bg-gradient-to-t from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div class="text-[clamp(6rem,18vw,16rem)] font-black text-[var(--text-main)] drop-shadow-sm leading-none score-number" id="p1Score">
+                        @Model.Match.Player1Score
+                    </div>
+                </div>
+                <div class="mt-8 flex gap-6 text-center">
+                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-32 shadow-sm">
+                        <div class="text-xs font-black opacity-60 uppercase tracking-wider mb-2">Break & Run</div>
+                        <div class="text-3xl font-black text-primary" id="p1BrLive">@Model.Match.Player1BreakAndRun</div>
+                    </div>
+                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-32 shadow-sm">
+                        <div class="text-xs font-black opacity-60 uppercase tracking-wider mb-2">Timeout</div>
+                        <div class="text-3xl font-black text-primary" id="p1ToLive">@Model.Match.Player1Timeouts</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VS -->
+            <div class="flex flex-col justify-center items-center shrink-0 my-8 md:my-0">
+                <div class="w-20 h-20 rounded-full bg-[var(--card-bg)] border-2 border-[var(--card-border)] flex items-center justify-center mb-4 shadow-md">
+                    <span class="text-3xl font-black italic opacity-30">VS</span>
+                </div>
+                @if(Model.Match.Stage.Race > 0)
+                {
+                    <div class="text-sm font-black text-white uppercase tracking-widest bg-primary px-6 py-2 rounded-full shadow-md">
+                        Chạm @Model.Match.Stage.Race
+                    </div>
+                }
+            </div>
+
+            <!-- Player 2 -->
+            <div class="flex-1 w-full flex flex-col items-center">
+                <h3 class="text-3xl md:text-5xl font-black mb-2 truncate max-w-full text-center" id="p2Name">@(Model.Match.Player2?.Athlete?.DisplayName ?? "Chưa xác định")</h3>
+                <p class="text-lg font-bold text-secondary mb-6 text-center opacity-80">Hạng @(Model.Match.Player2?.FinalTier)</p>
+                <div class="w-full aspect-[4/3] max-w-[400px] flex items-center justify-center bg-[var(--card-bg)] border-t-8 border-secondary rounded-3xl shadow-xl transition-transform duration-300 transform hover:scale-105 relative overflow-hidden group">
+                    <div class="absolute inset-0 bg-gradient-to-t from-secondary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div class="text-[clamp(6rem,18vw,16rem)] font-black text-[var(--text-main)] drop-shadow-sm leading-none score-number" id="p2Score">
+                        @Model.Match.Player2Score
+                    </div>
+                </div>
+                <div class="mt-8 flex gap-6 text-center">
+                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-32 shadow-sm">
+                        <div class="text-xs font-black opacity-60 uppercase tracking-wider mb-2">Break & Run</div>
+                        <div class="text-3xl font-black text-secondary" id="p2BrLive">@Model.Match.Player2BreakAndRun</div>
+                    </div>
+                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-32 shadow-sm">
+                        <div class="text-xs font-black opacity-60 uppercase tracking-wider mb-2">Timeout</div>
+                        <div class="text-3xl font-black text-secondary" id="p2ToLive">@Model.Match.Player2Timeouts</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <style>
+        @@keyframes bounceScore {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); filter: brightness(1.2); }
+            100% { transform: scale(1); }
+        }
+        .score-bounce {
+            animation: bounceScore 0.5s ease;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+    <script>
+        function toggleFullscreen() {
+            var elem = document.documentElement;
+            var icon = document.getElementById('fullscreenIcon');
+            if (!document.fullscreenElement) {
+                if (elem.requestFullscreen) {
+                    elem.requestFullscreen();
+                } else if (elem.webkitRequestFullscreen) {
+                    elem.webkitRequestFullscreen();
+                } else if (elem.msRequestFullscreen) {
+                    elem.msRequestFullscreen();
+                }
+                icon.className = 'bi bi-fullscreen-exit text-xl';
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) {
+                    document.msExitFullscreen();
+                }
+                icon.className = 'bi bi-arrows-fullscreen text-xl';
+            }
+        }
+
+        function triggerScoreAnimation(elementId) {
+            var el = document.getElementById(elementId);
+            if(el) {
+                el.classList.remove('score-bounce');
+                void el.offsetWidth; // trigger reflow
+                el.classList.add('score-bounce');
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            var matchId = @Model.Match.Id;
+            var currentStatus = @((int)Model.Match.Status);
+            
+            if (currentStatus === 1) { // InProgress
+                document.getElementById('liveBadge').style.display = 'inline-flex';
+            }
+
+            var connection = new signalR.HubConnectionBuilder()
+                .withUrl("/hubs/livescore")
+                .build();
+
+            connection.on("UpdateScore", function (p1, p2, status) {
+                var elP1 = document.getElementById('p1Score');
+                var elP2 = document.getElementById('p2Score');
+                if(elP1.innerText != p1) { elP1.innerText = p1; triggerScoreAnimation('p1Score'); }
+                if(elP2.innerText != p2) { elP2.innerText = p2; triggerScoreAnimation('p2Score'); }
+                
+                if (status === 1) {
+                    document.getElementById('liveBadge').style.display = 'inline-flex';
+                    document.getElementById('statusBadge').innerText = 'INPROGRESS';
+                }
+            });
+
+            connection.on("MatchEnded", function (p1, p2, winnerId) {
+                document.getElementById('p1Score').innerText = p1;
+                document.getElementById('p2Score').innerText = p2;
+                document.getElementById('liveBadge').style.display = 'none';
+                document.getElementById('statusBadge').innerText = 'COMPLETED';
+            });
+
+            connection.on("UpdateStats", function (p1Br, p2Br, p1To, p2To) {
+                document.getElementById('p1BrLive').innerText = p1Br;
+                document.getElementById('p2BrLive').innerText = p2Br;
+                document.getElementById('p1ToLive').innerText = p1To;
+                document.getElementById('p2ToLive').innerText = p2To;
+            });
+
+            connection.on("UpdateTable", function (tableName) {
+                var badge = document.getElementById('liveTableBadge');
+                var text = document.getElementById('tableNameText');
+                if (tableName) {
+                    text.innerText = tableName;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            });
+
+            connection.start().then(function () {
+                connection.invoke("JoinMatchGroup", matchId).catch(function (err) {
+                    return console.error(err.toString());
+                });
+            }).catch(function (err) {
+                return console.error(err.toString());
+            });
+            
+            window.addEventListener('beforeunload', function() {
+                if (connection.state === signalR.HubConnectionState.Connected) {
+                    connection.invoke("LeaveMatchGroup", matchId);
+                }
+            });
+        });
+    </script>
+}
+
+

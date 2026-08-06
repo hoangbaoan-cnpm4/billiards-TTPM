@@ -1,0 +1,61 @@
+@page "{id:guid}"
+@model Billiards.Web.Pages.Management.Athletes.MergeModel
+@{
+    ViewData["Title"] = "Gộp hồ sơ Vận động viên";
+}
+
+<div class="mb-6">
+    <a asp-page="./Index" class="inline-flex items-center text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-[var(--color-primary)] dark:hover:text-[var(--color-tertiary)] transition-colors">
+        <i class="bi bi-arrow-left mr-2"></i> Quay lại danh sách
+    </a>
+</div>
+
+<div class="flex justify-center">
+    <div class="w-full max-w-2xl">
+        <div class="tactile-card rounded-lg border-t-4 border-tertiary overflow-hidden shadow-sm">
+            <div class="bg-tertiary/10 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h4 class="text-xl font-bold text-gray-900 dark:text-white m-0">Gộp hồ sơ Vận động viên</h4>
+            </div>
+            <div class="p-6">
+                <div asp-validation-summary="ModelOnly" class="text-error text-sm font-medium mb-4"></div>
+
+                <div class="bg-secondary/10 dark:bg-secondary border border-secondary dark:border-secondary p-4 rounded-xl mb-6">
+                    <strong class="block text-secondary dark:text-secondary mb-2">Hồ sơ nguồn (Sẽ bị ẩn và mất hiệu lực):</strong>
+                    <div class="text-gray-700 dark:text-gray-300">
+                        Tên: <strong class="text-gray-900 dark:text-white">@Model.SourceAthlete.DisplayName</strong><br />
+                        Rating: <span class="font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@Model.SourceAthlete.GlobalRating</span> | Số trận: <span class="font-bold text-gray-900 dark:text-white">@Model.SourceAthlete.RatedMatchCount</span>
+                    </div>
+                </div>
+
+                <form method="post" class="space-y-6">
+                    <div class="space-y-2">
+                        <label asp-for="TargetId" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Chọn hồ sơ đích (Giữ lại)</label>
+                        <select asp-for="TargetId" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-900/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required>
+                            <option value="">-- Chọn VĐV đích --</option>
+                            @foreach (var a in Model.TargetCandidates)
+                            {
+                                <option value="@a.Id">@a.DisplayName (Rating: @a.GlobalRating - @a.RatedMatchCount trận)</option>
+                            }
+                        </select>
+                        <div class="text-xs font-medium text-error mt-1"><i class="bi bi-exclamation-triangle-fill"></i> Chú ý: Toàn bộ lịch sử thi đấu của hồ sơ nguồn sẽ được chuyển sang hồ sơ đích. Thao tác này KHÔNG THỂ HOÀN TÁC.</div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label asp-for="Reason" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Lý do gộp</label>
+                        <input asp-for="Reason" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-900/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required placeholder="VD: Khách đăng ký nhầm 2 lần..." />
+                        <span asp-validation-for="Reason" class="text-xs font-medium text-error"></span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
+                        <button type="submit" class="inline-flex justify-center items-center gap-2 bg-tertiary text-white dark:text-gray-900 py-2.5 px-6 rounded-xl font-bold shadow-md shadow-amber-500/30 hover:bg-tertiary transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Bạn có chắc chắn muốn gộp 2 hồ sơ này? Lịch sử sẽ được hợp nhất.', true);">
+                            <i class="bi bi-intersect"></i> Xác nhận Gộp
+                        </button>
+                        <a asp-page="./Index" class="inline-flex justify-center items-center px-6 py-2.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors">
+                            Hủy bỏ
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

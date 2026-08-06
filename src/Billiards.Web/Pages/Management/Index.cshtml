@@ -1,0 +1,177 @@
+@page
+@model Billiards.Web.Pages.Management.IndexModel
+@{
+    ViewData["Title"] = "Dashboard Quản Trị";
+}
+
+<div class="flex justify-between items-center pb-4 mb-8 border-b border-gray-200 dark:border-gray-700">
+    <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">Dashboard Tổng Quan</h1>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <!-- VĐV Widget -->
+    <div class="tactile-card rounded-lg border-l-4 border-[var(--color-primary)] overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col">
+        <div class="p-6 flex-grow">
+            <div class="flex justify-between items-start mb-2">
+                <div>
+                    <h6 class="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-1">Tổng Vận Động Viên</h6>
+                    <h2 class="text-3xl font-extrabold text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@Model.TotalAthletes</h2>
+                </div>
+                <div class="bg-[var(--color-primary)]/10 dark:bg-[var(--color-tertiary)]/10 p-3 rounded-xl">
+                    <i class="bi bi-people-fill text-[var(--color-primary)] dark:text-[var(--color-tertiary)] text-2xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 text-sm font-medium text-gray-500 dark:text-gray-400">
+                <span class="text-primary dark:text-white"><i class="bi bi-check-circle-fill"></i> @Model.ActiveAthletes</span> đang hoạt động
+            </div>
+        </div>
+        <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700">
+            <a href="/management/athletes" class="block w-full text-center text-sm font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)] hover:text-opacity-80 transition-colors">
+                Quản lý VĐV <i class="bi bi-arrow-right ml-1"></i>
+            </a>
+        </div>
+    </div>
+    
+    <!-- Tournaments Widget -->
+    <div class="tactile-card rounded-lg border-l-4 border-primary overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col">
+        <div class="p-6 flex-grow">
+            <div class="flex justify-between items-start mb-2">
+                <div>
+                    <h6 class="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-1">Giải Đang Diễn Ra</h6>
+                    <h2 class="text-3xl font-extrabold text-primary dark:text-white">@Model.InProgressTournaments</h2>
+                </div>
+                <div class="bg-primary/10 p-3 rounded-xl">
+                    <i class="bi bi-trophy-fill text-primary dark:text-white text-2xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 text-sm font-medium text-gray-500 dark:text-gray-400">
+                <span class="text-[var(--color-primary)] dark:text-[var(--color-tertiary)]"><i class="bi bi-door-open-fill"></i> @Model.OpenTournaments</span> đang mở đăng ký
+            </div>
+        </div>
+        <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700">
+            <a href="/management/tournaments" class="block w-full text-center text-sm font-bold text-primary dark:text-white hover:text-opacity-80 transition-colors">
+                Quản lý Giải <i class="bi bi-arrow-right ml-1"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Pending Registrations Widget -->
+    <div class="tactile-card rounded-lg border-l-4 border-[var(--color-secondary)] overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col">
+        <div class="p-6 flex-grow">
+            <div class="flex justify-between items-start mb-2">
+                <div>
+                    <h6 class="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-1">Đơn Chờ Duyệt</h6>
+                    <h2 class="text-3xl font-extrabold text-[var(--color-secondary)]">@Model.PendingRegistrations</h2>
+                </div>
+                <div class="bg-[var(--color-secondary)]/10 p-3 rounded-xl">
+                    <i class="bi bi-person-lines-fill text-[var(--color-secondary)] text-2xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 text-sm font-medium text-gray-500 dark:text-gray-400">
+                Cần xử lý trước khi chốt giải
+            </div>
+        </div>
+        <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700">
+            <span class="block w-full text-center text-sm font-bold text-gray-400">&nbsp;</span>
+        </div>
+    </div>
+
+    <!-- Total Tournaments Widget -->
+    <div class="tactile-card rounded-lg border-l-4 border-secondary overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col">
+        <div class="p-6 flex-grow">
+            <div class="flex justify-between items-start mb-2">
+                <div>
+                    <h6 class="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-1">Tổng Số Giải Đấu</h6>
+                    <h2 class="text-3xl font-extrabold text-secondary dark:text-secondary">@Model.TotalTournaments</h2>
+                </div>
+                <div class="bg-secondary/10 p-3 rounded-xl">
+                    <i class="bi bi-calendar3 text-secondary dark:text-secondary text-2xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 text-sm font-medium text-gray-500 dark:text-gray-400">
+                Trên toàn bộ hệ thống
+            </div>
+        </div>
+        <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700">
+            <span class="block w-full text-center text-sm font-bold text-gray-400">&nbsp;</span>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="lg:col-span-2">
+        <div class="tactile-card rounded-lg h-full flex flex-col overflow-hidden">
+            <div class="bg-gray-100/50 dark:bg-slate-800/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h5 class="text-lg font-bold text-gray-800 dark:text-white m-0">Giải đấu Đang hoạt động</h5>
+            </div>
+            <div class="p-0 overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 dark:bg-slate-800 text-gray-500 dark:text-gray-400 text-sm font-bold border-b border-gray-200 dark:border-gray-700">
+                            <th class="px-6 py-3">Tên Giải</th>
+                            <th class="px-6 py-3">Nội Dung</th>
+                            <th class="px-6 py-3">Trạng Thái</th>
+                            <th class="px-6 py-3 text-right">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                        @foreach(var t in Model.ActiveTournamentList)
+                        {
+                            <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                                <td class="px-6 py-4 font-bold text-gray-900 dark:text-white">@t.Name</td>
+                                <td class="px-6 py-4 text-gray-600 dark:text-gray-300 font-medium">@t.GameType.GetDisplayName()</td>
+                                <td class="px-6 py-4">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300">
+                                        @t.Status.GetDisplayName()
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                                    <a href="/management/tournaments/@t.Id" class="inline-flex items-center px-3 py-1.5 border border-[var(--color-primary)] text-[var(--color-primary)] dark:border-[var(--color-tertiary)] dark:text-[var(--color-tertiary)] rounded-lg font-bold hover:bg-[var(--color-primary)] hover:text-white dark:hover:bg-[var(--color-tertiary)] dark:hover:text-white transition-colors">
+                                        Quản lý
+                                    </a>
+                                    <a href="/tournaments/@t.Slug" target="_blank" class="inline-flex items-center px-3 py-1.5 border border-secondary text-secondary rounded-lg font-bold hover:bg-secondary hover:text-white transition-colors">
+                                        Xem Public
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                        @if(!Model.ActiveTournamentList.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-gray-500 dark:text-gray-400 py-8 font-medium">Không có giải nào đang hoạt động</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="lg:col-span-1">
+        <div class="tactile-card rounded-lg h-full flex flex-col overflow-hidden">
+            <div class="bg-gray-100/50 dark:bg-slate-800/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                <h5 class="text-lg font-bold text-gray-800 dark:text-white m-0">Hoạt Động Gần Đây</h5>
+                <a href="/management/audit" class="text-sm font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)] hover:underline">Xem tất cả</a>
+            </div>
+            <div class="flex-grow">
+                <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                    @foreach (var log in Model.RecentLogs)
+                    {
+                        <li class="px-6 py-4 hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                            <div class="flex justify-between items-start mb-1">
+                                <h6 class="text-sm font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@log.Action <span class="font-normal text-gray-500 dark:text-gray-400">(@log.EntityType)</span></h6>
+                                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap ml-2">@log.CreatedAtUtc.ToLocalTime().ToString("dd/MM HH:mm")</span>
+                            </div>
+                            <p class="text-sm text-gray-600 dark:text-gray-300 font-medium mb-2">@log.Reason</p>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 flex items-center font-medium">
+                                <i class="bi bi-person-fill mr-1"></i> @log.UserName
+                            </div>
+                        </li>
+                    }
+                    @if (!Model.RecentLogs.Any())
+                    {
+                        <li class="px-6 py-8 text-center text-gray-500 dark:text-gray-400 font-medium">Chưa có nhật ký nào.</li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

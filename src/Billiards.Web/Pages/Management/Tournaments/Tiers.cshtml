@@ -1,0 +1,151 @@
+@page "/management/tournaments/{id:int}/tiers"
+@model Billiards.Web.Pages.Management.Tournaments.TiersModel
+@{
+    ViewData["Title"] = "Quản lý Tier - " + Model.Tournament.Name;
+}
+
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
+    <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4 md:mb-0">Phân hạng (Tiers)</h1>
+    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+        Trở về
+    </a>
+</div>
+
+<partial name="_WorkspaceNav" model="Model.Tournament.Id" />
+
+<div class="mb-6">
+    <h4 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">@Model.Tournament.Name</h4>
+    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">
+        Tổng số Tier: <strong class="text-gray-700 dark:text-gray-300 text-lg">@Model.Tournament.NumberOfTiers</strong> <span class="mx-2">|</span> 
+        Số VĐV: <strong class="text-[var(--color-primary)] dark:text-[var(--color-tertiary)] text-lg">@Model.Entrants.Count</strong>
+    </p>
+</div>
+
+
+
+
+<div class="tactile-card rounded-lg flex flex-col sm:flex-row justify-between items-center p-4 border-l-4 border-secondary mb-8 shadow-sm">
+    <div class="flex items-center text-secondary dark:text-secondary font-medium mb-4 sm:mb-0">
+        <i class="bi bi-info-circle-fill text-xl mr-3"></i>
+        Sau khi chốt danh sách và chia hạng xong, bước tiếp theo là tạo Sơ đồ thi đấu.
+    </div>
+    <a href="/management/tournaments/@Model.Tournament.Id/stages" class="inline-flex justify-center items-center px-6 py-2 bg-secondary text-white dark:text-gray-900 rounded-xl font-bold hover:bg-secondary transition-colors whitespace-nowrap">
+        Tiếp theo: Sơ đồ thi đấu <i class="bi bi-arrow-right-circle ml-2"></i>
+    </a>
+</div>
+
+<div class="tactile-card rounded-lg overflow-hidden shadow-sm mb-8">
+    <div class="bg-gray-100/50 dark:bg-slate-800/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center gap-3">
+        <i class="bi bi-cpu-fill text-[var(--color-primary)] dark:text-[var(--color-tertiary)] text-xl"></i>
+        <h5 class="text-lg font-bold text-gray-900 dark:text-white m-0">Thao tác hệ thống</h5>
+    </div>
+    <div class="p-6">
+        <div class="flex flex-col sm:flex-row gap-4">
+            <form method="post" asp-page-handler="Snapshot" class="w-full sm:w-auto">
+                <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Điều này sẽ lấy toàn bộ người đăng ký Đã Duyệt vào danh sách thi đấu và chốt điểm Rating. Bạn có chắc không?', true);">
+                    <i class="bi bi-camera"></i> 1. Chốt danh sách & Lấy Rating
+                </button>
+            </form>
+            
+            <form method="post" asp-page-handler="AutoDivide" class="w-full sm:w-auto">
+                <button type="submit" class="w-full flex justify-center items-center gap-2 @(Model.Entrants.Any() ? "bg-primary hover:bg-primary shadow-md shadow-green-500/30 text-white" : "bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed") px-6 py-3 rounded-xl font-bold transition-all" @(Model.Entrants.Any() ? "" : "disabled") @(Model.Entrants.Any() ? Html.Raw("onclick=\"event.preventDefault(); window.appConfirm(this, 'Chia lại Tier cho toàn bộ VĐV dựa trên nhận diện khoảng cách trình độ (Rating Gaps). Bạn có chắc không?', true);\"") : "")>
+                    <i class="bi bi-diagram-3"></i> 2. Auto Chia Tier (Smart Clustering)
+                    <span class="relative group cursor-help ml-1">
+                        <i class="bi bi-info-circle text-current opacity-70"></i>
+                        <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-max max-w-xs px-2 py-1 bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-normal rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                            Thuật toán K-Means phân cụm tự động dựa trên khoảng cách điểm Rating
+                        </span>
+                    </span>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@if (Model.Entrants.Any())
+{
+    <form method="post" asp-page-handler="SaveOverrides" class="tactile-card rounded-lg overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 dark:bg-slate-800/80 text-gray-500 dark:text-gray-400 text-sm font-bold border-b border-gray-200 dark:border-gray-700">
+                        <th class="px-6 py-4">Vận động viên</th>
+                        <th class="px-6 py-4">Rating lúc chốt</th>
+                        <th class="px-6 py-4">Số trận lúc chốt</th>
+                        <th class="px-6 py-4">Tier Đề xuất (Máy)</th>
+                        <th class="px-6 py-4 w-40">Tier Chính thức</th>
+                        <th class="px-6 py-4 w-28 text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                    @foreach (var entrant in Model.Entrants)
+                    {
+                        <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                            <td class="px-6 py-4">
+                                @if (!string.IsNullOrEmpty(entrant.TeamName))
+                                {
+                                    <strong class="text-gray-900 dark:text-white block text-base">@entrant.TeamName</strong>
+                                    <div class="text-sm text-gray-500 dark:text-gray-400 mt-1 font-medium">
+                                        <i class="bi bi-people mr-1"></i> @string.Join(" - ", entrant.Members.Select(m => m?.Athlete?.DisplayName))
+                                    </div>
+                                }
+                                else if (entrant.Members.Count > 1)
+                                {
+                                    <strong class="text-gray-900 dark:text-white block text-base">
+                                        <i class="bi bi-people mr-1 text-gray-400"></i> @string.Join(" - ", entrant.Members.Select(m => m?.Athlete?.DisplayName))
+                                    </strong>
+                                }
+                                else if (entrant.Athlete != null)
+                                {
+                                    <strong class="text-gray-900 dark:text-white">@entrant?.Athlete?.DisplayName</strong>
+                                    @if (entrant.Athlete.IsNewbie)
+                                    {
+                                        <span class="inline-flex items-center ml-2 px-2 py-0.5 rounded text-xs font-bold bg-secondary/10 text-secondary dark:bg-secondary/20 dark:text-secondary">Mới</span>
+                                    }
+                                }
+                            </td>
+                            <td class="px-6 py-4 font-mono font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@entrant.RatingSnapshot</td>
+                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400 font-medium">@entrant.RatedMatchCountSnapshot</td>
+                            <td class="px-6 py-4">
+                                @if(entrant.ProposedTier.HasValue)
+                                {
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-200 text-gray-800 dark:bg-slate-700 dark:text-gray-200">Hạng @entrant.ProposedTier</span>
+                                }
+                                else
+                                {
+                                    <span class="text-gray-400 dark:text-gray-500 font-bold">-</span>
+                                }
+                            </td>
+                            <td class="px-6 py-4">
+                                <input type="number" class="block w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2 px-3 text-sm font-bold text-center transition-colors" 
+                                       name="FinalTiers[@entrant.Id]" 
+                                       value="@Model.FinalTiers[entrant.Id]" 
+                                       min="1" max="@Model.Tournament.NumberOfTiers" />
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                <button type="submit" asp-page-handler="RemoveEntrant" asp-route-id="@Model.Tournament.Id" asp-route-entrantId="@entrant.Id" class="inline-flex items-center px-3 py-1.5 border border-error text-error rounded-lg font-bold hover:bg-error hover:text-white transition-colors shadow-sm" onclick="event.preventDefault(); window.appConfirm(this, 'Bạn muốn loại VĐV này khỏi danh sách thi đấu?', true);">
+                                    <i class="bi bi-trash mr-1"></i> Xóa
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="px-6 py-4 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-200 dark:border-gray-700 text-right">
+            <button type="submit" class="inline-flex justify-center items-center px-6 py-2.5 bg-[var(--color-secondary)] text-white dark:text-gray-900 rounded-xl font-bold shadow-md shadow-[var(--color-secondary)]/30 hover:bg-opacity-90 transition-all">
+                <i class="bi bi-save mr-2"></i> Lưu thay đổi Tier thủ công
+            </button>
+        </div>
+    </form>
+}
+else
+{
+    <div class="text-center py-16 px-4 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl mt-8">
+        <i class="bi bi-people text-5xl text-gray-400 dark:text-gray-500 mb-4 inline-block"></i>
+        <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Chưa có vận động viên nào trong danh sách thi đấu.</h4>
+        <p class="text-gray-500 dark:text-gray-400 font-medium">Hãy nhấn nút "Chốt danh sách & Lấy Rating" để bắt đầu.</p>
+    </div>
+}
+

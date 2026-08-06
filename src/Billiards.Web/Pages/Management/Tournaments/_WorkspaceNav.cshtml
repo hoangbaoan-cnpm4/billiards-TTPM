@@ -1,0 +1,50 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model int
+
+@{
+    var currentPath = ViewContext.HttpContext.Request.Path.Value?.ToLower() ?? "";
+    string GetActive(string path) {
+        var p = path.ToLower();
+        bool isActive = false;
+        if (p.EndsWith("/" + Model)) {
+            isActive = currentPath.EndsWith(p) || currentPath == p + "/";
+        } else if (p.EndsWith("/stages")) {
+            isActive = currentPath.Contains(p) || currentPath.Contains("/groups") || currentPath.Contains("/bracket");
+        } else {
+            isActive = currentPath.Contains(p);
+        }
+        return isActive 
+            ? "bg-[var(--color-primary)] text-white dark:text-gray-900 shadow-md shadow-[var(--color-primary)]/20" 
+            : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white";
+    }
+}
+
+<nav class="flex overflow-x-auto gap-2 mb-8 bg-gray-50/50 dark:bg-slate-800/30 p-2 rounded-lg border border-gray-200 dark:border-gray-700 whitespace-nowrap">
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}")" href="/management/tournaments/@Model">
+        <i class="bi bi-info-square"></i> Tổng quan
+    </a>
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}/schedule")" href="/management/tournaments/@Model/schedule">
+        <i class="bi bi-calendar-check"></i> Lịch thi đấu
+    </a>
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}/edit")" href="/management/tournaments/@Model/edit">
+        <i class="bi bi-pencil"></i> Chỉnh sửa
+    </a>
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}/registrations")" href="/management/tournaments/@Model/registrations">
+        <i class="bi bi-person-check"></i> Đăng ký
+    </a>
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}/tiers")" href="/management/tournaments/@Model/tiers">
+        <i class="bi bi-layers"></i> Tiers
+    </a>
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}/handicaps")" href="/management/tournaments/@Model/handicaps">
+        <i class="bi bi-sliders"></i> Handicaps
+    </a>
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}/stages")" href="/management/tournaments/@Model/stages">
+        <i class="bi bi-diagram-3"></i> Vòng đấu
+    </a>
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}/prizes")" href="/management/tournaments/@Model/prizes">
+        <i class="bi bi-gift"></i> Giải thưởng
+    </a>
+    <a class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all @GetActive($"/management/tournaments/{Model}/sponsors")" href="/management/tournaments/@Model/sponsors">
+        <i class="bi bi-star"></i> Nhà tài trợ
+    </a>
+</nav>

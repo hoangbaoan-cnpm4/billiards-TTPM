@@ -1,0 +1,126 @@
+@page "/management/tournaments/{id:int}/sponsors"
+@using Billiards.Web.Domain.Enums
+@model Billiards.Web.Pages.Management.Tournaments.SponsorsModel
+@{
+    ViewData["Title"] = "Nhà tài trợ - " + Model.Tournament.Name;
+}
+
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
+    <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4 md:mb-0">Quản lý Nhà tài trợ</h1>
+    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+        Trở về
+    </a>
+</div>
+
+<partial name="_WorkspaceNav" model="Model.Tournament.Id" />
+
+
+
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="lg:col-span-1">
+        <form method="post" asp-page-handler="AddSponsor" class="tactile-card rounded-xl p-6 shadow-sm sticky top-24">
+            <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Thêm Nhà tài trợ</h3>
+            
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label asp-for="Input.Name" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Tên nhà tài trợ</label>
+                    <input asp-for="Input.Name" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] py-2.5 px-3" required />
+                </div>
+                
+                <div class="space-y-2">
+                    <label asp-for="Input.Tier" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Hạng tài trợ</label>
+                    <select asp-for="Input.Tier" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] py-2.5 px-3" asp-items="Html.GetEnumSelectList<SponsorTier>()"></select>
+                </div>
+
+                <div class="space-y-2">
+                    <label asp-for="Input.LogoUrl" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Đường dẫn Logo (URL)</label>
+                    <input asp-for="Input.LogoUrl" type="url" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] py-2.5 px-3" placeholder="https://..." />
+                </div>
+                
+                <div class="space-y-2">
+                    <label asp-for="Input.WebsiteUrl" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Đường dẫn Website (URL)</label>
+                    <input asp-for="Input.WebsiteUrl" type="url" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] py-2.5 px-3" placeholder="https://..." />
+                </div>
+
+                <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-3 rounded-xl font-bold hover:bg-opacity-90 transition-all mt-4">
+                    <i class="bi bi-plus-circle"></i> Thêm Nhà tài trợ
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="lg:col-span-2">
+        <div class="tactile-card rounded-xl shadow-sm overflow-hidden">
+            @if (Model.Sponsors.Any())
+            {
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 dark:bg-slate-800/80 text-gray-500 dark:text-gray-400 text-sm font-bold border-b border-gray-200 dark:border-gray-700">
+                            <th class="px-6 py-4">Logo</th>
+                            <th class="px-6 py-4">Nhà tài trợ</th>
+                            <th class="px-6 py-4 text-center">Hạng</th>
+                            <th class="px-6 py-4 text-center w-28">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                        @foreach (var s in Model.Sponsors)
+                        {
+                            <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                                <td class="px-6 py-4">
+                                    @if (!string.IsNullOrEmpty(s.LogoUrl))
+                                    {
+                                        <img src="@s.LogoUrl" alt="Logo" class="h-10 w-auto object-contain rounded bg-white p-1 border border-gray-200" />
+                                    }
+                                    else
+                                    {
+                                        <div class="h-10 w-10 bg-gray-200 dark:bg-gray-700 rounded flex items-center justify-center text-gray-400">
+                                            <i class="bi bi-image"></i>
+                                        </div>
+                                    }
+                                </td>
+                                <td class="px-6 py-4">
+                                    <strong class="text-gray-900 dark:text-white block text-base">@s.Name</strong>
+                                    @if (!string.IsNullOrEmpty(s.WebsiteUrl))
+                                    {
+                                        <a href="@s.WebsiteUrl" target="_blank" class="text-[var(--color-primary)] hover:underline text-xs"><i class="bi bi-link-45deg"></i> Website</a>
+                                    }
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    @{
+                                        string tierClass = s.Tier switch
+                                        {
+                                            SponsorTier.Diamond => "bg-cyan-100 text-cyan-800 border-cyan-300",
+                                            SponsorTier.Gold => "bg-yellow-100 text-yellow-800 border-yellow-300",
+                                            SponsorTier.Silver => "bg-gray-200 text-gray-800 border-gray-300",
+                                            SponsorTier.Bronze => "bg-orange-100 text-orange-800 border-orange-300",
+                                            _ => "bg-slate-100 text-slate-800 border-slate-300"
+                                        };
+                                    }
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border @tierClass">
+                                        @s.Tier
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    <form method="post" asp-page-handler="RemoveSponsor" asp-route-id="@Model.Tournament.Id" asp-route-sponsorId="@s.Id">
+                                        <button type="submit" class="text-error hover:text-red-700 font-bold p-2 transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Xóa nhà tài trợ này?', true);">
+                                            <i class="bi bi-trash text-lg"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="text-center py-12 px-4">
+                    <i class="bi bi-star text-4xl text-gray-300 dark:text-gray-600 mb-3 inline-block"></i>
+                    <h4 class="text-lg font-bold text-gray-900 dark:text-white">Chưa có nhà tài trợ</h4>
+                    <p class="text-gray-500 dark:text-gray-400 mt-1">Sử dụng form bên trái để thêm.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

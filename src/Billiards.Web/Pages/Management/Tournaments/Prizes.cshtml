@@ -1,0 +1,105 @@
+@page "/management/tournaments/{id:int}/prizes"
+@model Billiards.Web.Pages.Management.Tournaments.PrizesModel
+@{
+    ViewData["Title"] = "Cơ cấu giải thưởng - " + Model.Tournament.Name;
+}
+
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
+    <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4 md:mb-0">Cơ cấu giải thưởng</h1>
+    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+        Trở về
+    </a>
+</div>
+
+<partial name="_WorkspaceNav" model="Model.Tournament.Id" />
+
+
+
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="lg:col-span-1">
+        <form method="post" asp-page-handler="AddPrize" class="tactile-card rounded-xl p-6 shadow-sm sticky top-24">
+            <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Thêm giải thưởng</h3>
+            
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label asp-for="Input.Title" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Tên giải (Vô địch, Á quân...)</label>
+                    <input asp-for="Input.Title" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] py-2.5 px-3" required />
+                </div>
+                
+                <div class="space-y-2">
+                    <label asp-for="Input.Amount" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Số tiền / Giá trị</label>
+                    <input asp-for="Input.Amount" type="number" step="1000" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] py-2.5 px-3" required />
+                </div>
+
+                <div class="space-y-2">
+                    <label asp-for="Input.Currency" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Đơn vị</label>
+                    <select asp-for="Input.Currency" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] py-2.5 px-3">
+                        <option value="VND">VND</option>
+                        <option value="USD">USD</option>
+                        <option value="Hiện vật">Hiện vật</option>
+                    </select>
+                </div>
+                
+                <div class="space-y-2">
+                    <label asp-for="Input.Description" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Mô tả thêm (Không bắt buộc)</label>
+                    <textarea asp-for="Input.Description" rows="2" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] py-2.5 px-3"></textarea>
+                </div>
+
+                <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-3 rounded-xl font-bold hover:bg-opacity-90 transition-all mt-4">
+                    <i class="bi bi-plus-circle"></i> Thêm giải thưởng
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="lg:col-span-2">
+        <div class="tactile-card rounded-xl shadow-sm overflow-hidden">
+            @if (Model.Prizes.Any())
+            {
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 dark:bg-slate-800/80 text-gray-500 dark:text-gray-400 text-sm font-bold border-b border-gray-200 dark:border-gray-700">
+                            <th class="px-6 py-4">Giải thưởng</th>
+                            <th class="px-6 py-4 text-right">Trị giá</th>
+                            <th class="px-6 py-4 text-center w-28">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                        @foreach (var p in Model.Prizes)
+                        {
+                            <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                                <td class="px-6 py-4">
+                                    <strong class="text-gray-900 dark:text-white block text-base">@p.Title</strong>
+                                    @if (!string.IsNullOrEmpty(p.Description))
+                                    {
+                                        <span class="text-gray-500 dark:text-gray-400 text-xs">@p.Description</span>
+                                    }
+                                </td>
+                                <td class="px-6 py-4 text-right">
+                                    <strong class="text-[var(--color-primary)] dark:text-[var(--color-tertiary)] text-lg">@p.Amount.ToString("N0")</strong>
+                                    <span class="text-gray-500 dark:text-gray-400 ml-1">@p.Currency</span>
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    <form method="post" asp-page-handler="RemovePrize" asp-route-id="@Model.Tournament.Id" asp-route-prizeId="@p.Id">
+                                        <button type="submit" class="text-error hover:text-red-700 font-bold p-2 transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Xóa giải thưởng này?', true);">
+                                            <i class="bi bi-trash text-lg"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="text-center py-12 px-4">
+                    <i class="bi bi-gift text-4xl text-gray-300 dark:text-gray-600 mb-3 inline-block"></i>
+                    <h4 class="text-lg font-bold text-gray-900 dark:text-white">Chưa có cơ cấu giải thưởng</h4>
+                    <p class="text-gray-500 dark:text-gray-400 mt-1">Sử dụng form bên trái để thêm.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@source "../../Pages/**/*.cshtml";
+@source "../../Views/**/*.cshtml";
+
+/* Overriding default dark mode to use class selector */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Let Tailwind know about these custom color variables for autocomplete/utilities */
+  --color-primary: rgb(var(--color-primary-rgb));
+  --color-secondary: rgb(var(--color-secondary-rgb));
+  --color-tertiary: rgb(var(--color-tertiary-rgb));
+  --color-error: rgb(var(--color-error-rgb));
+  
+  /* Font mappings based on the design system */
+  --font-headline: "Source Serif 4", serif;
+  --font-body: "Work Sans", sans-serif;
+  --font-label: "Work Sans", sans-serif;
+}
+
+@layer base {
+  :root {
+    /* Classic Championship - Light Mode */
+    --color-primary-rgb: 0 53 39; /* #003527 */
+    --color-secondary-rgb: 155 69 0; /* #9b4500 */
+    --color-tertiary-rgb: 74 36 0; /* #4a2400 */
+    --color-error-rgb: 186 26 26; /* #ba1a1a */
+    
+    --color-primary: #003527;
+    --color-secondary: #9b4500;
+    --color-tertiary: #4a2400;
+    --color-error: #ba1a1a;
+    
+    --bg-main: #f8fafc;
+    --text-main: #171c1f;
+    
+    --card-bg: #ffffff;
+    --card-border: #dfe3e7;
+    --card-shadow: 0 4px 12px 0 rgba(0, 53, 39, 0.06);
+  }
+  
+  /* Dark mode override */
+  .dark {
+    /* Classic Championship - Dark Mode */
+    --color-primary-rgb: 242 202 80; /* #f2ca50 */
+    --color-secondary-rgb: 180 205 184; /* #b4cdb8 */
+    --color-tertiary-rgb: 241 201 125; /* #f1c97d */
+    --color-error-rgb: 255 180 171; /* #ffb4ab */
+
+    --color-primary: #f2ca50; /* Brass/Gold */
+    --color-secondary: #b4cdb8; /* Charcoal Green / Sage */
+    --color-tertiary: #f1c97d;
+    --color-error: #ffb4ab;
+
+    --bg-main: #0d1510;
+    --text-main: #dce5dc;
+    
+    --card-bg: #151d18;
+    --card-border: rgba(242, 202, 80, 0.15); /* Brass border at 15% opacity */
+    --card-shadow: 0 4px 12px 0 rgba(6, 78, 59, 0.2); /* Deeper ambient emerald shadow */
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-headline);
+  }
+
+  a {
+    color: var(--color-primary);
+    text-decoration: none;
+    transition: all 0.2s ease;
+  }
+  
+  a:hover {
+    color: var(--color-secondary);
+  }
+}
+
+/* Base structural classes */
+@layer components {
+  .tactile-card {
+    @apply bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl;
+    box-shadow: var(--card-shadow);
+  }
+}

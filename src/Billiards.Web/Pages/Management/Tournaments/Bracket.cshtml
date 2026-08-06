@@ -1,0 +1,103 @@
+@page "/management/tournaments/{id:int}/bracket"
+@model Billiards.Web.Pages.Management.Tournaments.BracketModel
+@{
+    ViewData["Title"] = "Sơ đồ thi đấu - " + Model.Stage.Name;
+}
+
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="mb-4 md:mb-0">
+        <h2 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-2">Sơ đồ thi đấu: @Model.Stage.Name</h2>
+        <div class="text-sm font-medium text-gray-500 dark:text-gray-400">Giải đấu: @Model.Tournament.Name</div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <a href="/management/tournaments/@Model.Tournament.Id/stages" class="inline-flex justify-center items-center gap-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 py-2 px-4 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors shadow-sm" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+            <i class="bi bi-arrow-left"></i> Trở về Vòng đấu
+        </a>
+    </div>
+</div>
+
+<partial name="_WorkspaceNav" model="Model.Tournament.Id" />
+@if (Model.Matches.Any())
+{
+    var allNodes = Model.Matches.Where(m => m.BracketNode != null).ToList();
+    
+    var seBracket = allNodes.Where(m => m.BracketNode.StartsWith("R")).GroupBy(m => m.BracketNode.Split('-')[0]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+    var wBracket = allNodes.Where(m => m.BracketNode.StartsWith("W-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+    var lBracket = allNodes.Where(m => m.BracketNode.StartsWith("L-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+    var gfBracket = allNodes.Where(m => m.BracketNode.StartsWith("GF")).GroupBy(m => "Chung Kết Tổng").ToList();
+    var swBracket = allNodes.Where(m => m.BracketNode.StartsWith("SW-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+    var thirdPlaceBracket = allNodes.Where(m => m.BracketNode == "3RD").GroupBy(m => "Tranh Hạng 3").ToList();
+
+    var bracketList = new List<(string Title, string Color, List<IGrouping<string, Match>> Data)>
+    {
+        ("Sơ đồ nhánh đấu", "text-secondary dark:text-secondary border-secondary", seBracket),
+        ("Trận Tranh Hạng 3", "text-tertiary dark:text-white border-tertiary", thirdPlaceBracket),
+        ("Nhánh Thắng (Winners Bracket)", "text-primary dark:text-white border-primary", wBracket),
+        ("Nhánh Thua (Losers Bracket)", "text-error dark:text-red-400 border-error", lBracket),
+        ("Chung Kết Tổng (Grand Final)", "text-fuchsia-600 dark:text-fuchsia-400 border-fuchsia-500", gfBracket),
+        ("Hệ Thụy Sĩ (Swiss System)", "text-emerald-600 dark:text-emerald-400 border-emerald-500", swBracket)
+    };
+
+    foreach (var bracket in bracketList)
+    {
+        if (!bracket.Data.Any()) continue;
+
+        <div class="mb-10">
+            <h5 class="text-xl font-extrabold @bracket.Item2.Split(' ')[0] mb-4 pl-4 border-l-4 @bracket.Item2.Split(' ')[1]">@bracket.Title</h5>
+            <div class="flex flex-row flex-nowrap overflow-x-auto py-4 mb-4 bg-gray-50/50 dark:bg-slate-800/30 p-6 rounded-xl border border-gray-200 dark:border-gray-700 gap-10">
+                @foreach (var round in bracket.Data)
+                {
+                    <div class="flex flex-col justify-around min-w-[280px]">
+                        <h5 class="text-center font-bold text-gray-700 dark:text-gray-300 border-b-2 border-gray-200 dark:border-gray-700 pb-3 mb-4 uppercase tracking-wider text-sm">@round.Key</h5>
+                        
+                        <div class="flex flex-col gap-6">
+                            @foreach (var match in round.OrderBy(m => m.BracketNode))
+                            {
+                                <div class="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-md hover:border-[var(--color-primary)] transition-all">
+                                    <div class="bg-gray-50 dark:bg-slate-800/80 p-3 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-black text-gray-500 dark:text-gray-400 bg-white dark:bg-slate-700 px-2 py-1 rounded-md border border-gray-200 dark:border-gray-600">@match.BracketNode</span>
+                                            <span class="inline-flex items-center px-2 py-1 rounded-md text-[10px] font-bold bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-300">@match.Status.GetDisplayName()</span>
+                                        </div>
+                                        <div class="flex gap-1">
+                                            <a href="/matches/@match.Id/live" target="_blank" title="Xem Live Score" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-white dark:bg-primary/30 dark:text-white transition-colors">
+                                                <i class="bi bi-display text-xs"></i>
+                                            </a>
+                                            <a href="/management/matches/@match.Id/control?src=admin" title="Điều khiển điểm số" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-secondary/10 text-secondary hover:bg-secondary hover:text-white dark:bg-secondary/20 dark:text-secondary transition-colors">
+                                                <i class="bi bi-controller text-xs"></i>
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 flex flex-col gap-2">
+                                        <div class="flex justify-between items-center px-2 py-1.5 rounded-lg @(match.WinnerId == match.Player1Id ? "bg-primary/10 dark:bg-primary" : "")">
+                                            <span class="text-sm truncate @(match.WinnerId == match.Player1Id ? "font-extrabold text-primary dark:text-white" : "font-semibold text-gray-700 dark:text-gray-300")">
+                                                @(match.Player1?.Athlete?.DisplayName ?? "(Trống / Bye)")
+                                            </span>
+                                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-gray-900 dark:bg-gray-700 text-white text-xs font-bold">@match.Player1Score</span>
+                                        </div>
+                                        <div class="flex justify-between items-center px-2 py-1.5 rounded-lg @(match.WinnerId == match.Player2Id ? "bg-primary/10 dark:bg-primary" : "")">
+                                            <span class="text-sm truncate @(match.WinnerId == match.Player2Id ? "font-extrabold text-primary dark:text-white" : "font-semibold text-gray-700 dark:text-gray-300")">
+                                                @(match.Player2?.Athlete?.DisplayName ?? "(Trống / Bye)")
+                                            </span>
+                                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-gray-900 dark:bg-gray-700 text-white text-xs font-bold">@match.Player2Score</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+else
+{
+    <div class="text-center py-16 px-4 border-2 border-dashed border-tertiary dark:border-tertiary/50 rounded-xl bg-tertiary/10 dark:bg-tertiary">
+        <i class="bi bi-diagram-3 text-5xl text-tertiary dark:text-white mb-4 inline-block"></i>
+        <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Chưa có trận đấu nào</h4>
+        <p class="text-gray-600 dark:text-gray-400 font-medium">Chưa có trận đấu nào được sinh ra cho vòng này. Vui lòng quay lại và chọn "Sinh sơ đồ Single Elimination".</p>
+    </div>
+}
+
+

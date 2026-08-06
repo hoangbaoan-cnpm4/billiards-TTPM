@@ -1,0 +1,204 @@
+@page "/management/tournaments/{id:int}"
+@using Billiards.Web.Domain.Enums
+@model Billiards.Web.Pages.Management.Tournaments.DetailsModel
+@{
+    ViewData["Title"] = Model.Tournament.Name;
+}
+
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="mb-4 md:mb-0">
+        <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-2">@Model.Tournament.Name</h1>
+        <div class="text-sm font-medium text-gray-500 dark:text-gray-400">
+            <span class="mr-3">Slug: <span class="font-mono bg-gray-100 dark:bg-gray-800 px-1 py-0.5 rounded text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@Model.Tournament.Slug</span></span>
+            <span>Thể thức: <strong class="text-gray-700 dark:text-gray-300">@Model.Tournament.GameType.GetDisplayName()</strong></span>
+        </div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <form method="post" asp-page-handler="SeedDummyData" asp-route-id="@Model.Tournament.Id">
+            <button type="submit" class="inline-flex justify-center items-center gap-2 px-4 py-2 border border-error text-error rounded-xl font-bold hover:bg-error/10 dark:hover:bg-error transition-colors" title="Sinh dữ liệu giả cho mục đích Test" onclick="event.preventDefault(); window.appConfirm(this, 'Sẽ tạo 8 Cơ thủ mẫu và đưa thẳng vào giải này để test. Tiếp tục?', false);">
+                <i class="bi bi-magic"></i> Seed Data
+            </button>
+        </form>
+        <a href="/management/tournaments" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+            Trở về
+        </a>
+        <a href="/management/tournaments/@Model.Tournament.Id/edit" class="inline-flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-4 py-2 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all">
+            <i class="bi bi-pencil-fill"></i> Chỉnh sửa
+        </a>
+    </div>
+</div>
+
+<partial name="_WorkspaceNav" model="Model.Tournament.Id" />
+
+
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <!-- Thống kê Đăng ký -->
+    <div class="tactile-card rounded-lg flex flex-col justify-between border-t-4 border-[var(--color-primary)] overflow-hidden shadow-sm hover:shadow-md transition-all">
+        <div class="p-6 text-center">
+            <h5 class="text-sm font-bold text-gray-500 dark:text-gray-400 mb-2">Yêu cầu Đăng ký</h5>
+            <h2 class="text-5xl font-extrabold text-[var(--color-primary)] dark:text-[var(--color-tertiary)] mb-1">@Model.PendingRegistrationsCount</h2>
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">đang chờ duyệt</p>
+        </div>
+        <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700 text-center">
+            <a href="/management/tournaments/@Model.Tournament.Id/registrations" class="inline-flex justify-center items-center px-4 py-1.5 border border-[var(--color-primary)] text-[var(--color-primary)] dark:border-[var(--color-tertiary)] dark:text-[var(--color-tertiary)] rounded-full text-sm font-bold hover:bg-[var(--color-primary)] hover:text-white dark:hover:bg-[var(--color-tertiary)] dark:hover:text-white transition-colors">
+                Duyệt đăng ký
+            </a>
+        </div>
+    </div>
+
+    <!-- Vận động viên tham gia -->
+    <div class="tactile-card rounded-lg flex flex-col justify-between border-t-4 border-primary overflow-hidden shadow-sm hover:shadow-md transition-all">
+        <div class="p-6 text-center">
+            <h5 class="text-sm font-bold text-gray-500 dark:text-gray-400 mb-2">Người tham gia</h5>
+            <h2 class="text-5xl font-extrabold text-primary dark:text-white mb-1">@Model.EntrantsCount</h2>
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">đã được duyệt</p>
+        </div>
+        <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700 text-center">
+            <a href="/management/tournaments/@Model.Tournament.Id/tiers" class="inline-flex justify-center items-center px-4 py-1.5 border border-primary text-primary dark:text-white rounded-full text-sm font-bold hover:bg-primary hover:text-white transition-colors">
+                Quản lý chia Tier
+            </a>
+        </div>
+    </div>
+
+    <!-- Cấu hình Tier / Chấp -->
+    <div class="tactile-card rounded-lg flex flex-col justify-between border-t-4 border-[var(--color-secondary)] overflow-hidden shadow-sm hover:shadow-md transition-all">
+        <div class="p-6 text-center">
+            <h5 class="text-sm font-bold text-gray-500 dark:text-gray-400 mb-2">Hạng (Tier)</h5>
+            <h2 class="text-5xl font-extrabold text-[var(--color-secondary)] mb-1">@Model.Tournament.NumberOfTiers</h2>
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">tier cho giải này</p>
+        </div>
+        <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700 text-center">
+            <a href="/management/tournaments/@Model.Tournament.Id/handicaps" class="inline-flex justify-center items-center px-4 py-1.5 border border-[var(--color-secondary)] text-[var(--color-secondary)] rounded-full text-sm font-bold hover:bg-[var(--color-secondary)] hover:text-white transition-colors">
+                Ma trận chấp
+            </a>
+        </div>
+    </div>
+
+    <!-- Vòng đấu -->
+    <div class="tactile-card rounded-lg flex flex-col justify-between border-t-4 border-secondary overflow-hidden shadow-sm hover:shadow-md transition-all">
+        <div class="p-6 text-center">
+            <h5 class="text-sm font-bold text-gray-500 dark:text-gray-400 mb-2">Vòng đấu (Stage)</h5>
+            <h2 class="text-5xl font-extrabold text-secondary dark:text-secondary mb-1">@Model.StagesCount</h2>
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">vòng đấu đã cấu hình</p>
+        </div>
+        <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700 text-center">
+            <a href="/management/tournaments/@Model.Tournament.Id/stages" class="inline-flex justify-center items-center px-4 py-1.5 border border-secondary text-secondary rounded-full text-sm font-bold hover:bg-secondary hover:text-white transition-colors">
+                Quản lý vòng đấu
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="tactile-card rounded-lg overflow-hidden shadow-sm mb-8">
+    <div class="bg-gray-100/50 dark:bg-slate-800/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center gap-3">
+        <i class="bi bi-info-circle text-[var(--color-primary)] dark:text-[var(--color-tertiary)] text-xl"></i>
+        <h5 class="text-lg font-bold text-gray-900 dark:text-white m-0">Thông tin chi tiết & Tiến trình</h5>
+    </div>
+    
+    <div class="p-6 lg:p-8">
+        <dl class="grid grid-cols-1 md:grid-cols-4 gap-x-6 gap-y-4 mb-8">
+            <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Trạng thái hiện tại</dt>
+            <dd class="md:col-span-3">
+                @{
+                    var statusClass = Model.Tournament.Status switch
+                    {
+                        TournamentStatus.RegistrationOpen => "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
+                        TournamentStatus.SetupLocked => "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300",
+                        TournamentStatus.InProgress => "bg-[var(--color-primary)]/10 text-[var(--color-primary)] dark:text-[var(--color-tertiary)]",
+                        TournamentStatus.Completed => "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
+                        TournamentStatus.Cancelled => "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
+                        _ => "bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
+                    };
+                }
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold @statusClass">
+                    @Model.Tournament.Status.GetDisplayName()
+                </span>
+            </dd>
+            
+            <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thời gian đăng ký</dt>
+            <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
+                @Model.Tournament.RegistrationOpenAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm") - @Model.Tournament.RegistrationCloseAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            </dd>
+            
+            <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thể thức thi đấu</dt>
+            <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
+                @Model.Tournament.GameType.GetDisplayName()
+            </dd>
+
+            <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thi đấu dự kiến</dt>
+            <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
+                @(Model.Tournament.ExpectedStartDate?.ToString("dd/MM/yyyy") ?? "Chưa rõ") đến @(Model.Tournament.ExpectedEndDate?.ToString("dd/MM/yyyy") ?? "Chưa rõ")
+            </dd>
+            
+            <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Người tham gia</dt>
+            <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
+                Tối đa: @(Model.Tournament.MaxParticipants?.ToString() ?? "Không giới hạn")
+            </dd>
+            
+            <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Tính điểm Ranking</dt>
+            <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
+                @(Model.Tournament.IsRated ? "Có" : "Không")
+            </dd>
+            
+            <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400">Mô tả ngắn</dt>
+            <dd class="md:col-span-3 text-gray-700 dark:text-gray-300">
+                @Model.Tournament.ShortDescription
+            </dd>
+        </dl>
+        
+        <hr class="border-gray-200 dark:border-gray-700 my-8" />
+        
+        <h5 class="text-xl font-bold text-gray-900 dark:text-white mb-6">Điều khiển Luồng Tiến trình (Workflow)</h5>
+        @if (Model.Tournament.Status == TournamentStatus.Draft)
+        {
+            <div class="tactile-card rounded-lg flex flex-col sm:flex-row justify-between items-center p-4 border-l-4 border-[var(--color-primary)] mb-6 shadow-sm bg-gray-50 dark:bg-slate-800">
+                <div class="flex items-center text-[var(--color-primary)] dark:text-[var(--color-tertiary)] font-medium">
+                    <i class="bi bi-info-circle-fill text-xl mr-3"></i>
+                    Bước tiếp theo: Bấm "Mở Đăng ký" để bắt đầu nhận danh sách VĐV.
+                </div>
+            </div>
+        }
+        <div class="flex flex-col sm:flex-row gap-4">
+            @if (Model.Tournament.Status == TournamentStatus.Draft)
+            {
+                <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.RegistrationOpen" class="w-full sm:w-auto">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-primary text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-green-500/30 hover:bg-primary transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Mở đăng ký cho giải đấu này?', false);">
+                        <i class="bi bi-door-open"></i> Mở Đăng ký
+                    </button>
+                </form>
+            }
+            @if (Model.Tournament.Status == TournamentStatus.RegistrationOpen)
+            {
+                <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.SetupLocked" class="w-full sm:w-auto">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-secondary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-secondary)]/30 hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Đóng đăng ký và chuyển sang giai đoạn Chốt danh sách / Bốc thăm?', false);">
+                        <i class="bi bi-lock"></i> Đóng Đăng Ký (Setup)
+                    </button>
+                    <p class="text-xs text-center text-gray-500 mt-2">Chuyển sang giai đoạn chốt danh sách</p>
+                </form>
+                <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.InProgress" class="w-full sm:w-auto">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Bắt đầu khởi tranh giải đấu ngay bây giờ?', false);">
+                        <i class="bi bi-play-circle"></i> Khởi tranh Giải đấu
+                    </button>
+                    <p class="text-xs text-center text-gray-500 mt-2">Bỏ qua setup, bắt đầu thi đấu ngay</p>
+                </form>
+            }
+            @if (Model.Tournament.Status == TournamentStatus.SetupLocked)
+            {
+                <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.InProgress" class="w-full sm:w-auto">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Bắt đầu khởi tranh giải đấu ngay bây giờ?', false);">
+                        <i class="bi bi-play-circle"></i> Khởi tranh Giải đấu
+                    </button>
+                </form>
+            }
+            @if (Model.Tournament.Status == TournamentStatus.InProgress)
+            {
+                <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.Completed" class="w-full sm:w-auto">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-gray-900 text-white dark:bg-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Xác nhận kết thúc giải đấu? Thao tác này không thể hoàn tác.', true);">
+                        <i class="bi bi-flag-fill"></i> Bế Mạc Giải đấu
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

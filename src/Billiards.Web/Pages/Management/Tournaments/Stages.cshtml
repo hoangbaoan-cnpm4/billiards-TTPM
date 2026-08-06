@@ -1,0 +1,234 @@
+@page "/management/tournaments/{id:int}/stages"
+@using Billiards.Web.Domain.Enums
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model Billiards.Web.Pages.Management.Tournaments.StagesModel
+@{
+    ViewData["Title"] = "Quản lý vòng đấu";
+}
+
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="mb-4 md:mb-0">
+        <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-2">Quản lý vòng đấu</h1>
+        <div class="text-sm font-medium text-gray-500 dark:text-gray-400">@Model.Tournament.Name</div>
+    </div>
+    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+        Trở về Dashboard
+    </a>
+</div>
+
+<partial name="_WorkspaceNav" model="Model.Tournament.Id" />
+
+@if (!string.IsNullOrEmpty(Model.SmartSuggestion))
+{
+    <div class="bg-tertiary/10 dark:bg-tertiary/30 border-l-4 border-tertiary text-tertiary dark:text-white p-4 rounded-r-xl mb-6 font-medium flex items-start gap-3 backdrop-blur-sm shadow-sm">
+        <i class="bi bi-lightbulb-fill text-xl text-tertiary mt-0.5"></i>
+        <div>
+            @Html.Raw(Model.SmartSuggestion)
+        </div>
+    </div>
+}
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    <div class="lg:col-span-4 order-2 lg:order-1">
+        <div class="tactile-card rounded-lg overflow-hidden shadow-sm sticky top-24">
+            <div class="bg-gray-100/50 dark:bg-slate-800/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h5 class="text-lg font-bold text-gray-900 dark:text-white m-0">Thêm vòng đấu mới</h5>
+            </div>
+            <div class="p-6">
+                <form method="post" asp-page-handler="AddStage" class="space-y-4" x-data="{ stageType: '0', winByTwo: false }" x-init="stageType = $refs.typeSelect.value; winByTwo = $refs.winByTwoCb.checked">
+                    <div class="space-y-2">
+                        <label asp-for="Input.Name" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Tên vòng (vd: Vòng bảng, Vòng loại)</label>
+                        <input asp-for="Input.Name" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required />
+                    </div>
+                    <div class="space-y-2">
+                        <label asp-for="Input.Type" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Thể thức thi đấu</label>
+                        <select asp-for="Input.Type" x-ref="typeSelect" x-model="stageType" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" asp-items="Html.GetEnumSelectList<StageType>()"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-2">
+                            <label asp-for="Input.Sequence" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Thứ tự</label>
+                            <input asp-for="Input.Sequence" type="number" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required />
+                        </div>
+                        <div class="space-y-2">
+                            <label asp-for="Input.Race" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Đánh Chạm</label>
+                            <input asp-for="Input.Race" type="number" min="1" placeholder="Ví dụ: 7" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required />
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label asp-for="Input.BreakRule" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Luật phá bóng</label>
+                        <select asp-for="Input.BreakRule" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" asp-items="Html.GetEnumSelectList<BreakRule>()"></select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 items-center">
+                        <label class="flex items-center gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-gray-700 rounded-xl h-full">
+                            <input asp-for="Input.WinByTwo" type="checkbox" x-ref="winByTwoCb" x-model="winByTwo" class="w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary" />
+                            <div>
+                                <span class="text-sm font-bold text-gray-900 dark:text-white block">Luật Win by 2</span>
+                                <span class="text-xs text-gray-500 dark:text-gray-400">Cách biệt 2 ván</span>
+                            </div>
+                        </label>
+                        <div class="space-y-2" x-show="winByTwo" x-cloak>
+                            <label asp-for="Input.MaxRace" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Chạm tối đa (Max Race)</label>
+                            <input asp-for="Input.MaxRace" type="number" min="1" placeholder="Ví dụ: 9" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" />
+                        </div>
+                    </div>
+                    
+                    <div id="thirdPlaceConfig" class="pt-2" x-show="stageType === '1'" x-cloak>
+                        <label class="flex items-center gap-3 cursor-pointer p-3 bg-primary/10 dark:bg-primary border border-primary dark:border-primary/50 rounded-xl">
+                            <input asp-for="Input.HasThirdPlaceMatch" type="checkbox" class="w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary" />
+                            <div>
+                                <span class="text-sm font-bold text-primary dark:text-white block">Tổ chức trận Tranh Hạng 3</span>
+                                <span class="text-xs text-primary dark:text-white">Dành cho 2 VĐV thua ở Bán Kết</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div id="groupConfigs" class="space-y-4 pt-2" x-show="['0', '4'].includes(stageType)" x-cloak>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="space-y-2">
+                                <label asp-for="Input.GroupCount" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Số lượng bảng đấu</label>
+                                <input asp-for="Input.GroupCount" type="number" min="1" placeholder="Ví dụ: 2, 4, 8..." class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" />
+                            </div>
+                            <div class="space-y-2">
+                                <label asp-for="Input.CycleCount" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Số vòng (Lượt đi/về)</label>
+                                <input asp-for="Input.CycleCount" type="number" min="1" placeholder="Ví dụ: 1 (Một lượt), 2 (Đi & Về)" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" />
+                            </div>
+                        </div>
+                        <div class="space-y-2">
+                            <label asp-for="Input.ParticipantsToAdvancePerGroup" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Số VĐV đi tiếp mỗi bảng</label>
+                            <input asp-for="Input.ParticipantsToAdvancePerGroup" type="number" min="1" placeholder="Ví dụ: 2" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" />
+                        </div>
+                    </div>
+
+                    <div id="pointConfigs" class="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4 space-y-4" x-show="['0', '3', '4'].includes(stageType)" x-cloak>
+                        <h6 class="font-bold text-gray-900 dark:text-white">Cấu hình điểm số (League/Group/Swiss)</h6>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="space-y-1">
+                                <label asp-for="Input.PointsForWin" class="block text-xs font-bold text-gray-500 dark:text-gray-400">Thắng</label>
+                                <input asp-for="Input.PointsForWin" type="number" class="block w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white py-1.5 px-2 text-sm transition-colors" />
+                            </div>
+                            <div class="space-y-1">
+                                <label asp-for="Input.PointsForLoss" class="block text-xs font-bold text-gray-500 dark:text-gray-400">Thua</label>
+                                <input asp-for="Input.PointsForLoss" type="number" class="block w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white py-1.5 px-2 text-sm transition-colors" />
+                            </div>
+                            <div class="space-y-1">
+                                <label asp-for="Input.PointsForDraw" class="block text-xs font-bold text-gray-500 dark:text-gray-400">Hòa</label>
+                                <input asp-for="Input.PointsForDraw" type="number" class="block w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white py-1.5 px-2 text-sm transition-colors" />
+                            </div>
+                            <div class="space-y-1">
+                                <label asp-for="Input.PointsForWalkover" class="block text-xs font-bold text-gray-500 dark:text-gray-400">Xử thắng</label>
+                                <input asp-for="Input.PointsForWalkover" type="number" class="block w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white py-1.5 px-2 text-sm transition-colors" />
+                            </div>
+                        </div>
+                        <div class="space-y-2">
+                            <label asp-for="Input.TieBreakerRule" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Tiêu chí phụ (Tie-breaker)</label>
+                            <select asp-for="Input.TieBreakerRule" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 text-sm transition-colors" asp-items="Html.GetEnumSelectList<TieBreakerRule>()"></select>
+                        </div>
+                    </div>
+                    
+                    <div class="pt-4">
+                        <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all">
+                            <i class="bi bi-plus-circle"></i> Thêm vòng đấu
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="lg:col-span-8 flex flex-col gap-6 order-1 lg:order-2">
+        @if (Model.Stages.Any())
+        {
+            @foreach (var stage in Model.Stages)
+            {
+                <div class="tactile-card rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                    <div class="bg-gray-100/50 dark:bg-slate-800/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <span class="font-extrabold text-lg text-gray-900 dark:text-white">@stage.Name <span class="text-gray-500 font-medium text-sm">(Thứ tự: @stage.Sequence)</span></span>
+                        <div class="flex flex-wrap gap-2">
+                            @if (stage.GroupCount.HasValue)
+                            {
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-secondary/10 text-secondary dark:bg-secondary/20 dark:text-secondary">@stage.GroupCount Bảng (@stage.ParticipantsToAdvancePerGroup đi tiếp)</span>
+                            }
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200">@stage.Type.GetDisplayName()</span>
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <div class="flex flex-wrap gap-2 mb-4">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-bold bg-tertiary/10 text-tertiary dark:bg-tertiary/30 dark:text-white"><i class="bi bi-bullseye mr-1.5"></i> Chạm @stage.Race</span>
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-bold bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200">
+                                @(stage.BreakRule == BreakRule.WinnerBreaks ? "Thắng phá" : (stage.BreakRule == BreakRule.AlternateBreaks ? "Phá luân phiên" : "Tự chọn"))
+                            </span>
+                            @if(stage.WinByTwo) {
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200"><i class="bi bi-arrow-left-right mr-1.5"></i> Win by 2 (Max: @stage.MaxRace)</span>
+                            }
+                            @if(stage.CycleCount > 1) {
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200"><i class="bi bi-arrow-repeat mr-1.5"></i> @stage.CycleCount Lượt</span>
+                            }
+                            @if(stage.HasThirdPlaceMatch) {
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-bold bg-primary/10 text-primary dark:bg-primary/20 dark:text-white"><i class="bi bi-trophy mr-1.5"></i> Có Tranh Hạng 3</span>
+                            }
+                        </div>
+                        
+                        <div class="mb-6 p-3 bg-gray-50 dark:bg-slate-800/80 rounded-xl border border-gray-100 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400 font-medium flex flex-wrap gap-x-6 gap-y-2">
+                            <span><strong class="text-gray-900 dark:text-white">Thắng:</strong> @stage.PointsForWin đ</span>
+                            <span><strong class="text-gray-900 dark:text-white">Hòa:</strong> @stage.PointsForDraw đ</span>
+                            <span><strong class="text-gray-900 dark:text-white">Thua:</strong> @stage.PointsForLoss đ</span>
+                            <span><strong class="text-gray-900 dark:text-white">Tie-breaker:</strong> @stage.TieBreakerRule.GetDisplayName()</span>
+                        </div>
+                        
+                        <div class="flex flex-wrap gap-3">
+                            @if (stage.Type == StageType.SingleElimination || stage.Type == StageType.DoubleElimination)
+                            {
+                                <form method="post" asp-page-handler="GenerateKnockout" asp-route-stageId="@stage.Id">
+                                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-primary text-white dark:text-gray-900 rounded-xl font-bold shadow-sm hover:bg-primary transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Sẽ sinh sơ đồ nhánh đấu tự động. Việc này sẽ xóa trắng toàn bộ dữ liệu nếu có của vòng này. Bạn có chắc không?', true);">
+                                        <i class="bi bi-diagram-2 mr-2"></i> Sinh sơ đồ @(stage.Type == StageType.SingleElimination ? "Single Elimination" : "Double Elimination")
+                                    </button>
+                                </form>
+                            }
+                            else if (stage.Type == StageType.SwissSystem)
+                            {
+                                <form method="post" asp-page-handler="GenerateSwiss" asp-route-stageId="@stage.Id">
+                                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-primary text-white dark:text-gray-900 rounded-xl font-bold shadow-sm hover:bg-primary transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Hệ thống sẽ dựa vào kết quả hiện tại của VĐV để bốc thăm 2 người cùng điểm (chưa từng gặp) đấu với nhau. Bạn đã chắc chắn vòng trước đã hoàn tất chưa?', true);">
+                                        <i class="bi bi-diagram-2 mr-2"></i> Bốc thăm vòng tiếp theo (Swiss)
+                                    </button>
+                                </form>
+                            }
+                            else if (stage.Type == StageType.RoundRobin || stage.Type == StageType.GroupToSingleElimination)
+                            {
+                                <a href="/management/tournaments/@Model.Tournament.Id/groups?stageId=@stage.Id" class="inline-flex items-center px-4 py-2 bg-secondary text-white dark:text-gray-900 rounded-xl font-bold shadow-sm hover:bg-secondary transition-colors">
+                                    <i class="bi bi-grid-3x3 mr-2"></i> Quản lý Vòng bảng
+                                </a>
+                            }
+                            
+                            @if (stage.Type != StageType.RoundRobin && stage.Type != StageType.GroupToSingleElimination)
+                            {
+                                <a href="/management/tournaments/@Model.Tournament.Id/bracket?stageId=@stage.Id" class="inline-flex items-center px-4 py-2 border border-[var(--color-primary)] text-[var(--color-primary)] dark:border-[var(--color-tertiary)] dark:text-[var(--color-tertiary)] rounded-xl font-bold hover:bg-[var(--color-primary)] hover:text-white dark:hover:bg-[var(--color-tertiary)] dark:hover:text-white transition-colors">
+                                    <i class="bi bi-eye mr-2"></i> Xem Sơ đồ (Bracket)
+                                </a>
+                            }
+
+                            <div class="flex-grow flex justify-end">
+                                <form method="post" asp-page-handler="DeleteStage" asp-route-stageId="@stage.Id">
+                                    <button type="submit" class="inline-flex items-center px-4 py-2 border border-error text-error rounded-xl font-bold hover:bg-error hover:text-white transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Xóa vòng đấu này? Toàn bộ trận đấu đã sinh trong vòng này sẽ bị xóa theo và KHÔNG THỂ khôi phục.', true);">
+                                        Xóa
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="text-center py-16 px-4 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl">
+                <i class="bi bi-layers text-5xl text-gray-400 dark:text-gray-500 mb-4 inline-block"></i>
+                <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Chưa có vòng đấu nào được thiết lập.</h4>
+                <p class="text-gray-500 dark:text-gray-400 font-medium">Hãy điền thông tin vào form thiết lập để thêm vòng đấu mới.</p>
+            </div>
+        }
+    </div>
+</div>
+
+

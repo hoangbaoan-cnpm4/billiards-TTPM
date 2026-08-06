@@ -1,0 +1,79 @@
+@page "/rankings"
+@model Billiards.Web.Pages.Public.Rankings.IndexModel
+@{
+    ViewData["Title"] = "Bảng xếp hạng";
+}
+
+<div class="text-center py-12 mb-8">
+    <h1 class="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white mb-4">Bảng xếp hạng Vận động viên</h1>
+    <p class="text-lg text-gray-500 dark:text-gray-400">Hệ thống xếp hạng chuẩn Elo dựa trên kết quả thi đấu thực tế</p>
+</div>
+
+<div class="tactile-card rounded-xl overflow-hidden shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead class="bg-gray-50/80 dark:bg-slate-800/80 backdrop-blur-md sticky top-0 z-10 border-b border-gray-200 dark:border-gray-700">
+                <tr>
+                    <th class="py-4 px-6 font-bold text-gray-500 dark:text-gray-400 text-center w-24">Hạng</th>
+                    <th class="py-4 px-6 font-bold text-gray-500 dark:text-gray-400">Vận động viên</th>
+                    <th class="py-4 px-6 font-bold text-gray-500 dark:text-gray-400 text-center">Global Rating</th>
+                    <th class="py-4 px-6 font-bold text-gray-500 dark:text-gray-400 text-center">Số trận</th>
+                    <th class="py-4 px-6 font-bold text-gray-500 dark:text-gray-400 text-center">Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-700/50">
+                @{
+                    int rank = 1;
+                    foreach (var athlete in Model.Athletes)
+                    {
+                        <tr class="hover:bg-white/50 dark:hover:bg-slate-800/50 transition-colors group">
+                            <td class="py-4 px-6 text-center font-black text-xl @(rank <= 3 ? "text-tertiary" : "text-gray-400 dark:text-gray-500")">
+                                @if (rank == 1) { <i class="bi bi-trophy-fill mr-1 text-2xl drop-shadow-sm"></i> }
+                                @rank
+                            </td>
+                            <td class="py-4 px-6 font-bold text-lg">
+                                <a href="/Athletes/@athlete.Id" class="text-gray-900 dark:text-white hover:text-[var(--color-primary)] dark:hover:text-[var(--color-tertiary)] transition-colors flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 flex items-center justify-center text-gray-500 dark:text-gray-400 group-hover:bg-[var(--color-primary)] group-hover:text-white transition-colors">
+                                        <i class="bi bi-person-fill"></i>
+                                    </div>
+                                    @athlete.DisplayName
+                                </a>
+                            </td>
+                            <td class="py-4 px-6 text-center">
+                                <span class="inline-flex items-center justify-center px-3 py-1 rounded-full bg-primary/10 dark:bg-primary/20 text-primary dark:text-white font-bold text-lg">
+                                    @athlete.GlobalRating
+                                </span>
+                            </td>
+                            <td class="py-4 px-6 text-center font-medium text-gray-600 dark:text-gray-300">
+                                @athlete.RatedMatchCount
+                            </td>
+                            <td class="py-4 px-6 text-center">
+                                @if (athlete.IsNewbie)
+                                {
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-gray-400 uppercase tracking-wider">
+                                        Tân binh
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-secondary/10 text-secondary dark:bg-secondary/20 dark:text-secondary uppercase tracking-wider">
+                                        Chính thức
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                        rank++;
+                    }
+                }
+            </tbody>
+        </table>
+        
+        @if (!Model.Athletes.Any())
+        {
+            <div class="text-center py-12 px-4 text-gray-500 dark:text-gray-400 font-medium">
+                <i class="bi bi-trophy text-4xl mb-3 block opacity-50"></i>
+                Chưa có dữ liệu bảng xếp hạng.
+            </div>
+        }
+    </div>
+</div>

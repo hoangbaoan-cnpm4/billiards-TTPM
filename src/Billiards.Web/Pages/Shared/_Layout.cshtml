@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="vi" class="light scroll-smooth scroll-pt-24">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Billiards TTPM</title>
+    <script type="importmap"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400..700&family=Work+Sans:wght@300..700&display=swap" rel="stylesheet">
+    
+    <!-- Bootstrap Icons (Keep for icons) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    
+    <!-- Tailwind CSS -->
+    <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
+    
+    <!-- HTMX & Alpine.js -->
+    <script src="https://unpkg.com/htmx.org@1.9.11"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <!-- Theme Initialization Script -->
+    <script>
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        if (savedTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+</head>
+<body class="antialiased transition-colors duration-300 min-h-screen flex flex-col relative" hx-boost="true">
+
+    <!-- Global decorative background blobs for Glassmorphism -->
+    <div class="fixed inset-0 z-[-1] overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-[var(--color-tertiary)] rounded-full mix-blend-multiply filter blur-[100px] opacity-10 dark:opacity-20 animate-pulse"></div>
+        <div class="absolute top-1/3 -left-40 w-96 h-96 bg-[var(--color-primary)] rounded-full mix-blend-multiply filter blur-[100px] opacity-10 dark:opacity-20 animate-pulse" style="animation-delay: 2s;"></div>
+        <div class="absolute -bottom-40 right-1/4 w-96 h-96 bg-[var(--color-secondary)] rounded-full mix-blend-multiply filter blur-[100px] opacity-10 dark:opacity-20 animate-pulse" style="animation-delay: 4s;"></div>
+    </div>
+
+    <header x-data="{ mobileMenuOpen: false, profileDropdownOpen: false }" class="sticky top-0 z-50 w-full tactile-card border-b">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Top">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo & Brand -->
+                <div class="flex items-center">
+                    <a href="/" class="flex items-center gap-2 text-[var(--color-primary)] dark:text-[var(--color-tertiary)] font-bold text-xl tracking-tight">
+                        <i class="bi bi-8-circle-fill text-2xl"></i>
+                        <span>BILLIARDS TTPM</span>
+                    </a>
+                </div>
+
+                <!-- Desktop Menu -->
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="/rankings" class="font-medium hover:text-[var(--color-secondary)] transition-colors flex items-center gap-2">
+                        <i class="bi bi-bar-chart-fill text-[var(--color-tertiary)]"></i> Bảng xếp hạng
+                    </a>
+                    
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <!-- Admin Dropdown -->
+                        <div class="relative" x-data="{ open: false }" @@click.away="open = false">
+                            <button @@click="open = !open" class="flex items-center gap-2 font-medium hover:text-[var(--color-secondary)] transition-colors">
+                                <i class="bi bi-gear-fill"></i> Quản trị
+                                <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
+                            </button>
+                            
+                            <!-- Dropdown menu -->
+                            <div x-show="open" 
+                                 x-transition:enter="transition ease-out duration-100"
+                                 x-transition:enter-start="transform opacity-0 scale-95"
+                                 x-transition:enter-end="transform opacity-100 scale-100"
+                                 x-transition:leave="transition ease-in duration-75"
+                                 x-transition:leave-start="transform opacity-100 scale-100"
+                                 x-transition:leave-end="transform opacity-0 scale-95"
+                                 class="absolute right-0 mt-2 w-56 rounded-md shadow-lg tactile-card ring-1 ring-black ring-opacity-5 focus:outline-none py-1" style="display: none;">
+                                
+                                <a href="/management" class="block px-4 py-2 text-sm hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800 font-bold">
+                                    <i class="bi bi-speedometer2 text-[var(--color-primary)] dark:text-[var(--color-tertiary)] me-2"></i> Tổng quan (Dashboard)
+                                </a>
+                                <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                                <a href="/management/tournaments" class="block px-4 py-2 text-sm hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800"><i class="bi bi-trophy me-2"></i> Giải đấu</a>
+                                <a href="/management/athletes" class="block px-4 py-2 text-sm hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800"><i class="bi bi-people me-2"></i> Vận động viên</a>
+                                <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                                <a href="/management/accounts" class="block px-4 py-2 text-sm hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800"><i class="bi bi-person-badge me-2"></i> Tài khoản</a>
+                                <a href="/management/audit" class="block px-4 py-2 text-sm hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800"><i class="bi bi-journal-text me-2"></i> Audit Log</a>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Right Side Actions -->
+                <div class="hidden md:flex items-center space-x-4">
+                    <!-- Theme Toggle -->
+                    <button id="theme-toggle" class="p-2 rounded-full hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800 transition-colors" title="Chuyển đổi giao diện" aria-label="Chuyển đổi giao diện sáng/tối">
+                        <i class="bi bi-circle-half"></i>
+                    </button>
+
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <span class="text-sm">Xin chào, <strong class="text-[var(--color-tertiary)]">@User.Identity.Name</strong>!</span>
+                        <form asp-page="/Account/Logout" method="post" class="inline">
+                            <button type="submit" class="px-4 py-2 border border-error text-error hover:bg-error hover:text-white rounded-md text-sm font-medium transition-colors flex items-center gap-2">
+                                <i class="bi bi-box-arrow-right"></i> Đăng xuất
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a href="/Account/Login" class="px-4 py-2 bg-[var(--color-primary)] text-white dark:text-gray-900 hover:bg-opacity-90 rounded-md text-sm font-medium transition-colors flex items-center gap-2">
+                            <i class="bi bi-box-arrow-in-right"></i> Đăng nhập
+                        </a>
+                    }
+                </div>
+
+                <!-- Mobile menu button -->
+                <div class="flex items-center md:hidden">
+                    <button @@click="mobileMenuOpen = !mobileMenuOpen" class="text-gray-500 hover:text-gray-700 p-2">
+                        <i class="bi bi-list text-2xl" x-show="!mobileMenuOpen"></i>
+                        <i class="bi bi-x-lg text-xl" x-show="mobileMenuOpen" style="display: none;"></i>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Mobile Menu -->
+        <div x-show="mobileMenuOpen" class="md:hidden tactile-card border-b" style="display: none;">
+            <div class="px-2 pt-2 pb-3 space-y-1">
+                <a href="/rankings" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800">
+                    <i class="bi bi-bar-chart-fill text-[var(--color-tertiary)] me-2"></i> Bảng xếp hạng
+                </a>
+                
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a href="/management" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800">
+                        <i class="bi bi-gear-fill me-2"></i> Quản trị Dashboard
+                    </a>
+                    <a href="/management/tournaments" class="block px-3 py-2 pl-8 rounded-md text-base font-medium hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800">
+                        <i class="bi bi-trophy-fill text-yellow-500 me-2"></i> Giải đấu
+                    </a>
+                    <a href="/management/athletes" class="block px-3 py-2 pl-8 rounded-md text-base font-medium hover:bg-[var(--color-neutral)] dark:hover:bg-gray-800">
+                        <i class="bi bi-people-fill text-blue-500 me-2"></i> Vận động viên
+                    </a>
+                    <form asp-page="/Account/Logout" method="post" class="mt-4 px-3">
+                        <button type="submit" class="w-full px-4 py-2 border border-error text-error hover:bg-error hover:text-white rounded-md text-sm font-medium transition-colors">
+                            <i class="bi bi-box-arrow-right"></i> Đăng xuất
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <div class="mt-4 px-3">
+                        <a href="/Account/Login" class="block w-full text-center px-4 py-2 bg-[var(--color-primary)] text-white dark:text-gray-900 hover:bg-opacity-90 rounded-md text-sm font-medium transition-colors">
+                            <i class="bi bi-box-arrow-in-right"></i> Đăng nhập
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 htmx-fade-in" id="main-content">
+        @RenderBody()
+    </main>
+
+    <footer class="tactile-card border-t mt-auto">
+
+    <!-- Global Toast Notifications (F3) -->
+    <div x-data="{
+            toasts: [],
+            addToast(message, type = 'success', persist = false, actionLabel = '', actionUrl = '') {
+                const id = Date.now() + Math.random();
+                this.toasts.push({ id, message, type, actionLabel, actionUrl });
+                if (!persist) {
+                    if (type === 'success') {
+                        setTimeout(() => this.removeToast(id), 4500);
+                    } else {
+                        setTimeout(() => this.removeToast(id), 10000); // 10s for errors
+                    }
+                }
+            },
+            removeToast(id) {
+                this.toasts = this.toasts.filter(t => t.id !== id);
+            }
+        }"
+         @@toast.window="addToast($event.detail.message, $event.detail.type, $event.detail.persist, $event.detail.actionLabel, $event.detail.actionUrl)"
+         class="fixed top-24 right-4 z-[110] flex flex-col gap-2 pointer-events-none"
+         role="alert" aria-live="polite">
+        
+        <template x-for="toast in toasts" :key="toast.id">
+            <div x-show="true"
+                 x-transition:enter="transform ease-out duration-300 transition"
+                 x-transition:enter-start="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-2"
+                 x-transition:enter-end="translate-y-0 opacity-100 sm:translate-x-0"
+                 x-transition:leave="transition ease-in duration-100"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0"
+                 class="pointer-events-auto w-full max-w-sm overflow-hidden rounded-xl bg-white dark:bg-slate-800 shadow-lg ring-1 ring-black ring-opacity-5 border dark:border-gray-700"
+                 :class="toast.type === 'error' ? 'border-error' : 'border-primary'">
+                <div class="p-4">
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0">
+                            <i class="bi bi-check-circle-fill text-primary" x-show="toast.type === 'success'"></i>
+                            <i class="bi bi-exclamation-triangle-fill text-error" x-show="toast.type === 'error'"></i>
+                        </div>
+                        <div class="ml-3 w-0 flex-1 pt-0.5">
+                            <p class="text-sm font-bold text-gray-900 dark:text-white" x-text="toast.message"></p>
+                            <template x-if="toast.actionLabel && toast.actionUrl">
+                                <a :href="toast.actionUrl" target="_blank" class="mt-2 inline-block px-3 py-1.5 text-xs font-bold text-white bg-[var(--color-primary)] rounded-lg hover:bg-opacity-90 transition-colors" x-text="toast.actionLabel"></a>
+                            </template>
+                        </div>
+                        <div class="ml-4 flex flex-shrink-0">
+                            <button type="button" @@click="removeToast(toast.id)" class="inline-flex rounded-md bg-white dark:bg-slate-800 text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors">
+                                <span class="sr-only">Đóng</span>
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+        
+        <!-- Render Server TempData into Toasts -->
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div x-init='addToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["SuccessMessage"]?.ToString() ?? "")), "success")'></div>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div x-init='addToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ErrorMessage"]?.ToString() ?? "")), "error")'></div>
+        }
+    </div>
+
+    <!-- Global Confirm Modal (C2) -->
+    <div x-data="{
+            open: false,
+            message: '',
+            element: null,
+            isDanger: false,
+            init() {
+                window.appConfirm = (el, msg, danger) => {
+                    this.message = msg;
+                    this.element = el;
+                    this.isDanger = danger === true || danger === 'true';
+                    this.open = true;
+                };
+            },
+            confirm() {
+                this.open = false;
+                if (this.element.type === 'submit' && this.element.form) {
+                    if (this.element.name) {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = this.element.name;
+                        input.value = this.element.value;
+                        this.element.form.appendChild(input);
+                    }
+                    this.element.form.requestSubmit();
+                } else if (this.element.href) {
+                    window.location.href = this.element.href;
+                }
+            },
+            cancel() {
+                this.open = false;
+                if (this.element) {
+                    setTimeout(() => {
+                        if (document.body.contains(this.element)) {
+                            this.element.focus();
+                        } else {
+                            // Fallback focus to body if original element was removed
+                            document.body.focus();
+                        }
+                        this.element = null;
+                    }, 100);
+                }
+            },
+            trapFocus(e) {
+                if (!this.open) return;
+                const focusable = this.$el.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex=\'-1\'])');
+                if (focusable.length === 0) return;
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    last.focus();
+                    e.preventDefault();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    first.focus();
+                    e.preventDefault();
+                }
+            }
+        }">
+        <div x-show="open" style="display: none;" class="fixed inset-0 z-[100] overflow-y-auto" aria-labelledby="modal-title" aria-describedby="modal-desc" role="dialog" aria-modal="true" @@keydown.escape.window="cancel()" @@keydown.tab="trapFocus($event)">
+            <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                <div x-show="open" x-transition.opacity class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" @@click="cancel()"></div>
+                <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+                <div x-show="open" x-transition.scale.origin.bottom class="inline-block align-bottom bg-white dark:bg-slate-800 rounded-xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full border border-gray-200 dark:border-gray-700 relative z-[101]">
+                    <div class="bg-white dark:bg-slate-800 px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                        <div class="sm:flex sm:items-start">
+                            <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10" :class="isDanger ? 'bg-red-100 dark:bg-red-900/30' : 'bg-blue-100 dark:bg-blue-900/30'">
+                                <i class="bi bi-exclamation-triangle-fill text-red-600 dark:text-red-400" x-show="isDanger"></i>
+                                <i class="bi bi-question-circle-fill text-blue-600 dark:text-blue-400" x-show="!isDanger"></i>
+                            </div>
+                            <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                                <h3 class="text-lg leading-6 font-bold text-gray-900 dark:text-white" id="modal-title">
+                                    Xác nhận
+                                </h3>
+                                <div class="mt-2">
+                                    <p id="modal-desc" class="text-sm text-gray-500 dark:text-gray-400" x-text="message"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 dark:bg-slate-700/50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse gap-2">
+                        <button type="button" @@click="confirm()" :class="isDanger ? 'bg-error hover:bg-error/90 ring-error' : 'bg-primary hover:bg-primary/90 ring-primary'" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2 text-base font-bold text-white focus:outline-none focus:ring-2 sm:w-auto sm:text-sm transition-colors">
+                            Đồng ý
+                        </button>
+                        <button type="button" @@click="cancel()" x-ref="cancelBtn" x-init="$watch('open', val => { if(val) setTimeout(() => $refs.cancelBtn.focus(), 100) })" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-slate-800 text-base font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-gray-400 sm:mt-0 sm:w-auto sm:text-sm transition-colors">
+                            Hủy bỏ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col items-center">
+            <div class="flex space-x-6 mb-4 text-2xl text-gray-500">
+                <a href="#" class="hover:text-[var(--color-primary)] transition-colors"><i class="bi bi-facebook"></i></a>
+                <a href="#" class="hover:text-[var(--color-primary)] transition-colors"><i class="bi bi-youtube"></i></a>
+                <a href="#" class="hover:text-[var(--color-primary)] transition-colors"><i class="bi bi-tiktok"></i></a>
+            </div>
+            <p class="text-sm text-gray-500">&copy; 2026 - <strong class="text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">Billiards TTPM</strong></p>
+        </div>
+    </footer>
+
+    <!-- Theme Toggle Script -->
+    <script>
+        document.getElementById('theme-toggle')?.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        });
+    </script>
+    
+    <!-- HTMX Transitions Script -->
+    <script>
+        document.addEventListener('htmx:beforeSwap', function(e) {
+            // Apply fade out effect
+            e.detail.target.classList.add('htmx-fade-out');
+        });
+        document.addEventListener('htmx:afterSwap', function(e) {
+            // Apply fade in effect
+            e.detail.target.classList.remove('htmx-fade-out');
+        });
+    </script>
+    <style>
+        /* Base styles for HTMX transitions */
+        .htmx-fade-in {
+            transition: opacity 200ms ease-in-out;
+            opacity: 1;
+        }
+        .htmx-fade-out {
+            opacity: 0;
+        }
+    </style>
+
+    <!-- UI & UX Scripts -->
+    <script>
+        // C1: Prevent Double Submit & Add Loading State Globally
+        document.addEventListener('submit', function(e) {
+            if (e.target.tagName === 'FORM') {
+                if (e.target.dataset.submitting) {
+                    e.preventDefault();
+                    return;
+                }
+                e.target.dataset.submitting = "true";
+                const submitBtns = e.target.querySelectorAll('button[type="submit"]');
+                submitBtns.forEach(btn => {
+                    if (!btn.dataset.originalHtml) {
+                        btn.dataset.originalHtml = btn.innerHTML;
+                    }
+                    const text = btn.textContent.trim() || 'Đang xử lý';
+                    btn.innerHTML = `<i class="bi bi-arrow-repeat animate-spin mr-2"></i> ${text}`;
+                    btn.classList.add('opacity-70', 'cursor-not-allowed');
+                    btn.style.pointerEvents = 'none';
+                });
+            }
+        });
+
+        // Error recovery: Reset double-submit state if HTMX request fails (network error)
+        document.body.addEventListener('htmx:afterRequest', function(evt) {
+            if (evt.detail.failed && evt.detail.elt.tagName === 'FORM') {
+                window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Lỗi kết nối. Dữ liệu của bạn vẫn được giữ. Vui lòng thử lại.', type: 'error' } }));
+                const form = evt.detail.elt;
+                delete form.dataset.submitting;
+                const submitBtns = form.querySelectorAll('button[type="submit"]');
+                submitBtns.forEach(btn => {
+                    if (btn.dataset.originalHtml) {
+                        btn.innerHTML = btn.dataset.originalHtml;
+                        delete btn.dataset.originalHtml;
+                    }
+                    btn.classList.remove('opacity-70', 'cursor-not-allowed');
+                    btn.style.pointerEvents = 'auto';
+                });
+            }
+        });
+
+        // UX/HTMX: Clean up DOM before saving to history cache to prevent disabled buttons on Back navigation
+        document.body.addEventListener('htmx:beforeHistorySave', function() {
+            document.querySelectorAll('form[data-submitting]').forEach(form => {
+                delete form.dataset.submitting;
+                const submitBtns = form.querySelectorAll('button[type="submit"]');
+                submitBtns.forEach(btn => {
+                    if (btn.dataset.originalHtml) {
+                        btn.innerHTML = btn.dataset.originalHtml;
+                        delete btn.dataset.originalHtml;
+                    }
+                    btn.classList.remove('opacity-70', 'cursor-not-allowed');
+                    btn.style.pointerEvents = 'auto';
+                });
+            });
+        });
+
+        // H1: Scroll to validation error (Server-side & Client-side)
+        function scrollToError() {
+            const firstError = document.querySelector('.input-validation-error, .field-validation-error, [aria-invalid="true"]');
+            if (firstError) {
+                firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (firstError.tagName === 'INPUT' || firstError.tagName === 'SELECT' || firstError.tagName === 'TEXTAREA') {
+                    firstError.focus({ preventScroll: true });
+                }
+            }
+        }
+        document.addEventListener('DOMContentLoaded', scrollToError);
+        document.body.addEventListener('htmx:afterSwap', scrollToError);
+
+        // H3: HTMX 401/403 Recovery
+        document.body.addEventListener('htmx:responseError', function(evt) {
+            if (evt.detail.xhr.status === 401 || evt.detail.xhr.status === 403) {
+                window.dispatchEvent(new CustomEvent('toast', { 
+                    detail: { 
+                        message: 'Phiên đăng nhập đã hết hạn. Hãy mở tab mới để đăng nhập, sau đó quay lại đây bấm lưu để không mất dữ liệu!', 
+                        type: 'error',
+                        persist: true,
+                        actionLabel: 'Đăng nhập lại',
+                        actionUrl: '/account/login'
+                    } 
+                }));
+            }
+        });
+    </script>
+    
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

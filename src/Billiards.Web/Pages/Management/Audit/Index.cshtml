@@ -1,0 +1,107 @@
+@page
+@model Billiards.Web.Pages.Management.Audit.IndexModel
+@{
+    ViewData["Title"] = "Trình duyệt Audit Log";
+}
+
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 mb-8 border-b border-gray-200 dark:border-gray-700">
+    <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4 sm:mb-0">Trình duyệt Audit Log</h1>
+</div>
+
+<div class="tactile-card rounded-lg border-t-4 border-secondary overflow-hidden shadow-sm mb-6">
+    <div class="bg-secondary/10 dark:bg-slate-800/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center gap-2">
+        <i class="bi bi-filter text-secondary text-xl"></i>
+        <h4 class="text-lg font-bold text-gray-900 dark:text-white m-0">Bộ lọc tra cứu</h4>
+    </div>
+    <div class="p-6">
+        <form method="get" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+            <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-700 dark:text-gray-300">Tài khoản (Username)</label>
+                <input type="text" asp-for="Username" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-900/80 text-gray-900 dark:text-white shadow-sm focus:border-secondary focus:ring focus:ring-secondary py-2.5 px-3 transition-colors" placeholder="Tên đăng nhập..." />
+            </div>
+            <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-700 dark:text-gray-300">Loại đối tượng (Entity Type)</label>
+                <input type="text" asp-for="EntityType" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-900/80 text-gray-900 dark:text-white shadow-sm focus:border-secondary focus:ring focus:ring-secondary py-2.5 px-3 transition-colors" placeholder="VD: Athlete, Tournament..." />
+            </div>
+            <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-700 dark:text-gray-300">ID Đối tượng</label>
+                <input type="text" asp-for="EntityId" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-900/80 text-gray-900 dark:text-white shadow-sm focus:border-secondary focus:ring focus:ring-secondary py-2.5 px-3 transition-colors" placeholder="VD: Guid hoặc Số..." />
+            </div>
+            <div>
+                <button type="submit" class="w-full flex justify-center items-center gap-2 bg-secondary text-white dark:text-gray-900 py-2.5 rounded-xl font-bold shadow-md shadow-blue-500/30 hover:bg-secondary transition-colors">
+                    <i class="bi bi-search"></i> Tìm kiếm
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="tactile-card rounded-lg overflow-hidden shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-100/80 dark:bg-slate-800/80 text-gray-500 dark:text-gray-400 text-xs font-bold uppercase tracking-wider border-b border-gray-200 dark:border-gray-700">
+                    <th class="px-6 py-4">Thời gian (UTC)</th>
+                    <th class="px-6 py-4">Người dùng</th>
+                    <th class="px-6 py-4">Đối tượng</th>
+                    <th class="px-6 py-4">Hành động</th>
+                    <th class="px-6 py-4">Lý do</th>
+                    <th class="px-6 py-4">Chi tiết ID / Client</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                @foreach (var log in Model.Logs)
+                {
+                    <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                        <td class="px-6 py-4 whitespace-nowrap text-gray-600 dark:text-gray-400 font-medium">
+                            @log.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm:ss")
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="font-bold text-gray-900 dark:text-white">@log.UserName</div>
+                            <div class="text-xs text-gray-500 dark:text-gray-500 mt-1" title="IP Address">@log.IpAddress</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-300">
+                                @log.EntityType
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">
+                            @if(log.Action == "Merge" || log.Action == "Delete")
+                            {
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-error/10 text-error dark:bg-error/20 dark:text-red-400">
+                                    @log.Action
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary dark:bg-primary/20 dark:text-white">
+                                    @log.Action
+                                </span>
+                            }
+                        </td>
+                        <td class="px-6 py-4 text-gray-700 dark:text-gray-300">
+                            @log.Reason
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="font-mono text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]" title="EntityId: @log.EntityId">
+                                ID: @log.EntityId
+                            </div>
+                            <div class="text-xs text-gray-400 dark:text-gray-500 truncate max-w-[200px] mt-1" title="@log.UserAgent">
+                                @log.UserAgent
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (!Model.Logs.Any())
+        {
+            <div class="text-center py-12 text-gray-500 dark:text-gray-400 font-medium">
+                Không tìm thấy nhật ký (audit log) nào phù hợp.
+            </div>
+        }
+    </div>
+    <div class="bg-gray-50 dark:bg-slate-800/80 px-6 py-3 border-t border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-500 dark:text-gray-400">
+        Hiển thị tối đa 200 bản ghi mới nhất theo bộ lọc. Mọi thao tác sửa/xóa log bị chặn ở cấp độ ứng dụng.
+    </div>
+</div>

@@ -1,0 +1,54 @@
+@page "/management/tournaments"
+@model Billiards.Web.Pages.Management.Tournaments.IndexModel
+@{
+    ViewData["Title"] = "Quản lý Giải đấu";
+}
+
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 mb-8 border-b border-gray-200 dark:border-gray-700">
+    <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4 sm:mb-0">Quản lý Giải đấu</h1>
+    <a href="/management/tournaments/create" class="inline-flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-2.5 px-6 rounded-full font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 hover:scale-105 transition-all">
+        <i class="bi bi-plus-lg"></i> Tạo giải mới
+    </a>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    @foreach (var item in Model.Tournaments)
+    {
+        <div class="tactile-card rounded-lg flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-lg transition-all hover:-translate-y-1 cursor-pointer group" onclick="window.location.href='/management/tournaments/@item.Id'">
+            <div class="p-6">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-gray-300">
+                        @item.GameType.GetDisplayName()
+                    </span>
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--color-tertiary)]/10 text-[var(--color-tertiary)]">
+                        @item.Status.GetDisplayName()
+                    </span>
+                </div>
+                
+                <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-1 group-hover:text-[var(--color-primary)] dark:group-hover:text-[var(--color-tertiary)] transition-colors">@item.Name</h4>
+                <div class="text-sm font-mono text-gray-500 dark:text-gray-400 mb-6">@item.Slug</div>
+                
+                <div class="flex items-center text-gray-600 dark:text-gray-300 mb-2 font-medium text-sm">
+                    <i class="bi bi-calendar-event mr-2 text-[var(--color-secondary)]"></i>
+                    <span>
+                        @(item.ExpectedStartDate?.ToString("dd/MM/yyyy") ?? "N/A") - @(item.ExpectedEndDate?.ToString("dd/MM/yyyy") ?? "N/A")
+                    </span>
+                </div>
+            </div>
+            
+            <div class="flex gap-2 p-4 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700">
+                <a href="/management/tournaments/@item.Id" class="flex-grow inline-flex justify-center items-center bg-[var(--color-primary)] text-white dark:text-gray-900 py-2 px-4 rounded-xl font-bold hover:bg-opacity-90 transition-colors" onclick="event.stopPropagation();">
+                    Bảng Điều Khiển
+                </a>
+                <a href="/management/tournaments/@item.Id/edit" class="inline-flex justify-center items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 transition-colors" onclick="event.stopPropagation();" title="Sửa thông tin" aria-label="Sửa giải đấu @item.Name">
+                    <i class="bi bi-pencil-fill"></i>
+                </a>
+            </div>
+        </div>
+    }
+</div>
+
+@if (!Model.Tournaments.Any())
+{
+    <partial name="_EmptyState" model='("bi-trophy", "Chưa có giải đấu nào", "Hãy tạo giải đấu đầu tiên để bắt đầu hệ thống.", "/management/tournaments/create", "Tạo Giải Đấu Mới")' />
+}
