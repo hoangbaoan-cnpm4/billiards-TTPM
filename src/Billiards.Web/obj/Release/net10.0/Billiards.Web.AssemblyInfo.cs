@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Billiards.Web")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ed3816542947c943788de8d874fa3163c0d29281")]
 [assembly: System.Reflection.AssemblyProductAttribute("Billiards.Web")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Billiards.Web")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

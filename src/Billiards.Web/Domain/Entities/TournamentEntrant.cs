@@ -24,6 +24,13 @@ namespace Billiards.Web.Domain.Entities
         
         [NotMapped]
         public Guid? AthleteId => Members?.FirstOrDefault()?.AthleteId;
+
+        [NotMapped]
+        public string DisplayName => !string.IsNullOrWhiteSpace(TeamName)
+            ? TeamName
+            : string.Join(" / ", Members
+                .Where(member => member.Athlete is not null)
+                .Select(member => member.Athlete.DisplayName));
         
         public int? RatingSnapshot { get; set; }
         public int? RatedMatchCountSnapshot { get; set; }

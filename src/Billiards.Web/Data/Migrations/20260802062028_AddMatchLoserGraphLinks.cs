@@ -10,6 +10,19 @@ namespace Billiards.Web.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<bool>(
+                name: "IsNextLoserMatchPlayer1",
+                table: "Matches",
+                type: "INTEGER",
+                nullable: false,
+                defaultValue: false);
+
+            migrationBuilder.AddColumn<int>(
+                name: "NextLoserMatchId",
+                table: "Matches",
+                type: "INTEGER",
+                nullable: true);
+
             migrationBuilder.CreateIndex(
                 name: "IX_Matches_NextLoserMatchId",
                 table: "Matches",
@@ -52,6 +65,14 @@ namespace Billiards.Web.Data.Migrations
 
             migrationBuilder.DropIndex(
                 name: "IX_Matches_NextMatchId",
+                table: "Matches");
+
+            migrationBuilder.DropColumn(
+                name: "IsNextLoserMatchPlayer1",
+                table: "Matches");
+
+            migrationBuilder.DropColumn(
+                name: "NextLoserMatchId",
                 table: "Matches");
         }
     }

@@ -70,33 +70,31 @@
     </div>
 </div>
 
-<!-- Tabs Component with Alpine.js -->
-<div x-data="{ activeTab: window.location.hash ? window.location.hash.substring(1) : 'overview' }" 
-     x-init="window.addEventListener('hashchange', () => activeTab = window.location.hash ? window.location.hash.substring(1) : 'overview'); $watch('activeTab', val => window.location.hash = val)"
-     class="tactile-card rounded-lg overflow-hidden shadow-sm">
+<!-- Tournament tabs -->
+<div data-tournament-tabs class="tactile-card rounded-lg overflow-hidden shadow-sm">
     
     <!-- Tab Headers -->
     <div class="flex border-b border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-slate-800/50 overflow-x-auto">
-        <button @@click="activeTab = 'overview'" 
-                :class="activeTab === 'overview' ? 'border-[var(--color-primary)] text-[var(--color-primary)] dark:text-white' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="px-6 py-4 font-bold border-b-2 transition-colors whitespace-nowrap">
+        <button type="button" role="tab" id="tournament-tab-overview" data-tournament-tab="overview"
+                aria-controls="tournament-panel-overview" aria-selected="true"
+                class="px-6 py-4 font-bold border-b-2 transition-colors whitespace-nowrap border-[var(--color-primary)] text-[var(--color-primary)] dark:text-white">
             <i class="bi bi-info-square me-2"></i> Tổng quan
         </button>
-        <button @@click="activeTab = 'leaderboard'" 
-                :class="activeTab === 'leaderboard' ? 'border-[var(--color-primary)] text-[var(--color-primary)] dark:text-white' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="px-6 py-4 font-bold border-b-2 transition-colors whitespace-nowrap">
+        <button type="button" role="tab" id="tournament-tab-leaderboard" data-tournament-tab="leaderboard"
+                aria-controls="tournament-panel-leaderboard" aria-selected="false"
+                class="px-6 py-4 font-bold border-b-2 transition-colors whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
             <i class="bi bi-list-ol me-2"></i> Bảng xếp hạng (@Model.Entrants.Count)
         </button>
-        <button @@click="activeTab = 'bracket'" 
-                :class="activeTab === 'bracket' ? 'border-[var(--color-primary)] text-[var(--color-primary)] dark:text-white' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="px-6 py-4 font-bold border-b-2 transition-colors whitespace-nowrap">
+        <button type="button" role="tab" id="tournament-tab-bracket" data-tournament-tab="bracket"
+                aria-controls="tournament-panel-bracket" aria-selected="false"
+                class="px-6 py-4 font-bold border-b-2 transition-colors whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
             <i class="bi bi-diagram-2 me-2"></i> Kết quả & Sơ đồ
         </button>
     </div>
 
     <div class="p-6">
         <!-- Tab: Overview -->
-        <div x-show="activeTab === 'overview'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+        <div id="tournament-panel-overview" role="tabpanel" aria-labelledby="tournament-tab-overview" data-tournament-panel="overview">
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="lg:col-span-2">
                     <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Thông tin giải đấu</h2>
@@ -106,7 +104,7 @@
                     <div class="bg-gray-50 dark:bg-slate-800/80 p-6 rounded-xl border border-gray-100 dark:border-gray-700 prose dark:prose-invert max-w-none overflow-x-auto w-full">
                         @if (!string.IsNullOrWhiteSpace(Model.Tournament.RulesContent))
                         {
-                            @Html.Raw(Markdig.Markdown.ToHtml(Model.Tournament.RulesContent))
+                            @Html.Raw(Model.RulesHtml)
                         }
                         else
                         {
@@ -221,7 +219,7 @@
         </div>
 
         <!-- Tab: Leaderboard -->
-        <div x-show="activeTab === 'leaderboard'" style="display: none;" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+        <div id="tournament-panel-leaderboard" role="tabpanel" aria-labelledby="tournament-tab-leaderboard" data-tournament-panel="leaderboard" class="hidden">
             @if (Model.Leaderboard.Count >= 3)
             {
                 var top3 = Model.Leaderboard.Take(3).ToList();
@@ -230,7 +228,7 @@
                     <div class="flex flex-col items-center w-1/3 max-w-[140px] md:max-w-[180px]">
                         <div class="text-center mb-3">
                             <div class="text-gray-400 mb-1"><i class="bi bi-trophy-fill text-2xl md:text-3xl drop-shadow-md"></i></div>
-                            <div class="font-bold text-gray-900 dark:text-white truncate w-full px-2" title="@top3[1].Entrant?.Athlete?.DisplayName">@top3[1].Entrant?.Athlete?.DisplayName</div>
+                            <div class="font-bold text-gray-900 dark:text-white truncate w-full px-2" title="@top3[1].Entrant?.DisplayName">@top3[1].Entrant?.DisplayName</div>
                             <div class="text-[var(--color-secondary)] font-black text-sm md:text-base">@top3[1].Points pts</div>
                         </div>
                         <div class="w-full bg-gradient-to-t from-gray-300 to-gray-200 dark:from-slate-700 dark:to-slate-600 rounded-t-xl h-24 md:h-32 flex justify-center items-start pt-4 shadow-inner border border-gray-300 dark:border-gray-500">
@@ -242,7 +240,7 @@
                     <div class="flex flex-col items-center w-1/3 max-w-[160px] md:max-w-[200px] z-10">
                         <div class="text-center mb-3">
                             <div class="text-yellow-400 mb-1"><i class="bi bi-trophy-fill text-4xl md:text-5xl drop-shadow-lg filter drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]"></i></div>
-                            <div class="font-black text-gray-900 dark:text-white text-lg truncate w-full px-2" title="@top3[0].Entrant?.Athlete?.DisplayName">@top3[0].Entrant?.Athlete?.DisplayName</div>
+                            <div class="font-black text-gray-900 dark:text-white text-lg truncate w-full px-2" title="@top3[0].Entrant?.DisplayName">@top3[0].Entrant?.DisplayName</div>
                             <div class="text-[var(--color-primary)] font-black text-base md:text-lg">@top3[0].Points pts</div>
                         </div>
                         <div class="w-full bg-gradient-to-t from-yellow-300 to-yellow-100 dark:from-yellow-600 dark:to-yellow-400 rounded-t-xl h-32 md:h-40 flex justify-center items-start pt-4 shadow-lg border border-yellow-400 dark:border-yellow-500">
@@ -254,7 +252,7 @@
                     <div class="flex flex-col items-center w-1/3 max-w-[140px] md:max-w-[180px]">
                         <div class="text-center mb-3">
                             <div class="text-amber-600 mb-1"><i class="bi bi-trophy-fill text-2xl md:text-3xl drop-shadow-md"></i></div>
-                            <div class="font-bold text-gray-900 dark:text-white truncate w-full px-2" title="@top3[2].Entrant?.Athlete?.DisplayName">@top3[2].Entrant?.Athlete?.DisplayName</div>
+                            <div class="font-bold text-gray-900 dark:text-white truncate w-full px-2" title="@top3[2].Entrant?.DisplayName">@top3[2].Entrant?.DisplayName</div>
                             <div class="text-amber-600 font-black text-sm md:text-base">@top3[2].Points pts</div>
                         </div>
                         <div class="w-full bg-gradient-to-t from-amber-700/40 to-amber-600/30 dark:from-amber-900/60 dark:to-amber-800/50 rounded-t-xl h-20 md:h-28 flex justify-center items-start pt-4 shadow-inner border border-amber-600/30">
@@ -270,6 +268,7 @@
                             <th scope="col" class="px-6 py-4 text-center w-16">#</th>
                             <th scope="col" class="px-6 py-4">Vận động viên</th>
                             <th scope="col" class="px-4 py-4 text-center">Trận thắng</th>
+                            <th scope="col" class="px-4 py-4 text-center">Trận hòa</th>
                             <th scope="col" class="px-4 py-4 text-center">Trận thua</th>
                             <th scope="col" class="px-4 py-4 text-center">Ván thắng</th>
                             <th scope="col" class="px-4 py-4 text-center">Ván thua</th>
@@ -285,15 +284,16 @@
                                 <tr class="bg-white dark:bg-slate-900 border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
                                     <td class="px-6 py-4 font-bold text-gray-500 dark:text-gray-400 text-center">@stt</td>
                                     <td class="px-6 py-4">
-                                        <a href="/Athletes/@entry.Entrant.AthleteId" class="font-bold text-[var(--color-primary)] hover:text-[var(--color-secondary)] transition-colors">@entry.Entrant?.Athlete?.DisplayName</a>
-                                        @if (entry.Entrant.FinalTier.HasValue)
+                                        <span class="font-bold text-[var(--color-primary)]">@entry.Entrant?.DisplayName</span>
+                                        @if (entry.Entrant?.FinalTier is int finalTier)
                                         {
                                             <span class="inline-flex items-center justify-center px-2 py-0.5 ms-2 text-xs font-bold bg-[var(--color-tertiary)]/20 text-[var(--color-tertiary)] rounded">
-                                                Tier @entry.Entrant.FinalTier
+                                                Tier @finalTier
                                             </span>
                                         }
                                     </td>
                                     <td class="px-4 py-4 font-bold text-green-600 dark:text-green-400 text-center">@entry.MatchesWon</td>
+                                    <td class="px-4 py-4 font-bold text-amber-600 dark:text-amber-400 text-center">@entry.MatchesDrawn</td>
                                     <td class="px-4 py-4 font-bold text-error text-center">@entry.MatchesLost</td>
                                     <td class="px-4 py-4 font-medium text-center">@entry.GamesWon</td>
                                     <td class="px-4 py-4 font-medium text-center">@entry.GamesLost</td>
@@ -318,7 +318,7 @@
         </div>
 
         <!-- Tab: Bracket -->
-        <div x-show="activeTab === 'bracket'" style="display: none;" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+        <div id="tournament-panel-bracket" role="tabpanel" aria-labelledby="tournament-tab-bracket" data-tournament-panel="bracket" class="hidden">
             @if (!Model.Stages.Any())
             {
                 <div class="bg-gray-50 dark:bg-slate-800/50 rounded-xl p-8 text-center text-gray-500 dark:text-gray-400 font-medium border border-gray-200 dark:border-gray-700">
@@ -362,11 +362,11 @@
                         {
                             var allNodes = stageMatches.Where(m => m.BracketNode != null).ToList();
                             
-                            var seBracket = allNodes.Where(m => m.BracketNode.StartsWith("R")).GroupBy(m => m.BracketNode.Split('-')[0]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
-                            var wBracket = allNodes.Where(m => m.BracketNode.StartsWith("W-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
-                            var lBracket = allNodes.Where(m => m.BracketNode.StartsWith("L-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
-                            var gfBracket = allNodes.Where(m => m.BracketNode.StartsWith("GF")).GroupBy(m => "Chung Kết Tổng").ToList();
-                            var swBracket = allNodes.Where(m => m.BracketNode.StartsWith("SW-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+                            var seBracket = allNodes.Where(m => m.BracketNode!.StartsWith("R")).GroupBy(m => m.BracketNode!.Split('-')[0]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+                            var wBracket = allNodes.Where(m => m.BracketNode!.StartsWith("W-")).GroupBy(m => m.BracketNode!.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+                            var lBracket = allNodes.Where(m => m.BracketNode!.StartsWith("L-")).GroupBy(m => m.BracketNode!.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+                            var gfBracket = allNodes.Where(m => m.BracketNode!.StartsWith("GF")).GroupBy(m => "Chung Kết Tổng").ToList();
+                            var swBracket = allNodes.Where(m => m.BracketNode!.StartsWith("SW-")).GroupBy(m => m.BracketNode!.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
 
                             var bracketList = new List<(string Title, string Color, List<IGrouping<string, Match>> Data)>
                             {
@@ -423,7 +423,7 @@
                                                                 <div class="flex items-center gap-2 overflow-hidden pe-2">
                                                                     @if(match.WinnerId == match.Player1Id) { <i class="bi bi-check-circle-fill text-green-500 text-sm shrink-0"></i> }
                                                                     <span class="p1-name font-medium truncate @(match.WinnerId == match.Player1Id ? "font-bold text-green-700 dark:text-green-400" : "text-gray-700 dark:text-gray-300")">
-                                                                        @(match.Player1?.Athlete?.DisplayName ?? "(Trống / Bye)")
+                                                                        @(match.Player1?.DisplayName ?? "(Trống / Bye)")
                                                                     </span>
                                                                 </div>
                                                                 <span class="p1-score font-mono text-2xl @(match.WinnerId == match.Player1Id ? "font-black text-green-600 dark:text-green-400" : "font-bold text-gray-500")">@match.Player1Score</span>
@@ -433,7 +433,7 @@
                                                                 <div class="flex items-center gap-2 overflow-hidden pe-2">
                                                                     @if(match.WinnerId == match.Player2Id) { <i class="bi bi-check-circle-fill text-green-500 text-sm shrink-0"></i> }
                                                                     <span class="p2-name font-medium truncate @(match.WinnerId == match.Player2Id ? "font-bold text-green-700 dark:text-green-400" : "text-gray-700 dark:text-gray-300")">
-                                                                        @(match.Player2?.Athlete?.DisplayName ?? "(Trống / Bye)")
+                                                                        @(match.Player2?.DisplayName ?? "(Trống / Bye)")
                                                                     </span>
                                                                 </div>
                                                                 <span class="p2-score font-mono text-2xl @(match.WinnerId == match.Player2Id ? "font-black text-green-600 dark:text-green-400" : "font-bold text-gray-500")">@match.Player2Score</span>
@@ -476,21 +476,28 @@
                                                 <tr>
                                                     <th scope="col" class="px-4 py-2">Vận động viên</th>
                                                     <th scope="col" class="px-2 py-2 text-center">Thắng</th>
+                                                    <th scope="col" class="px-2 py-2 text-center">Hòa</th>
+                                                    <th scope="col" class="px-2 py-2 text-center">Thua</th>
                                                     <th scope="col" class="px-2 py-2 text-center">Hiệu số</th>
+                                                    <th scope="col" class="px-2 py-2 text-center">Điểm</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @foreach(var m in group.Members)
                                                 {
+                                                    var standing = Model.GroupStandings[group.Id].Single(entry => entry.Entrant.Id == m.EntrantId);
                                                     <tr class="bg-white dark:bg-slate-800 border-b dark:border-gray-700 last:border-0">
-                                                        <td class="px-4 py-2 font-bold text-gray-800 dark:text-gray-200">@m.Entrant?.Athlete?.DisplayName</td>
-                                                        <td class="px-2 py-2 text-center font-bold text-[var(--color-primary)]">@m.Points</td>
-                                                        <td class="px-2 py-2 text-center font-medium">@m.GamesWon</td>
+                                                        <td class="px-4 py-2 font-bold text-gray-800 dark:text-gray-200">@m.Entrant?.DisplayName</td>
+                                                        <td class="px-2 py-2 text-center font-medium">@standing.MatchesWon</td>
+                                                        <td class="px-2 py-2 text-center font-medium">@standing.MatchesDrawn</td>
+                                                        <td class="px-2 py-2 text-center font-medium">@standing.MatchesLost</td>
+                                                        <td class="px-2 py-2 text-center font-medium">@standing.Difference</td>
+                                                        <td class="px-2 py-2 text-center font-bold text-[var(--color-primary)]">@standing.Points</td>
                                                     </tr>
                                                 }
                                                 @if(!group.Members.Any())
                                                 {
-                                                    <tr><td colspan="3" class="px-4 py-4 text-center text-gray-500 italic">Chưa có người chơi</td></tr>
+                                                    <tr><td colspan="6" class="px-4 py-4 text-center text-gray-500 italic">Chưa có người chơi</td></tr>
                                                 }
                                             </tbody>
                                         </table>
@@ -518,13 +525,13 @@
                                                         </div>
                                                         <div class="flex justify-between items-center mb-1">
                                                             <span class="p1-name text-xs truncate pe-2 @(match.WinnerId == match.Player1Id ? "font-bold text-[var(--color-primary)] dark:text-white" : "text-gray-700 dark:text-gray-300")">
-                                                                @(match.Player1?.Athlete?.DisplayName ?? "Trống")
+                                                                @(match.Player1?.DisplayName ?? "Trống")
                                                             </span>
                                                             <span class="p1-score font-mono font-bold text-sm @(match.WinnerId == match.Player1Id ? "text-[var(--color-primary)]" : "text-gray-500")">@match.Player1Score</span>
                                                         </div>
                                                         <div class="flex justify-between items-center">
                                                             <span class="p2-name text-xs truncate pe-2 @(match.WinnerId == match.Player2Id ? "font-bold text-[var(--color-primary)] dark:text-white" : "text-gray-700 dark:text-gray-300")">
-                                                                @(match.Player2?.Athlete?.DisplayName ?? "Trống")
+                                                                @(match.Player2?.DisplayName ?? "Trống")
                                                             </span>
                                                             <span class="p2-score font-mono font-bold text-sm @(match.WinnerId == match.Player2Id ? "text-[var(--color-primary)]" : "text-gray-500")">@match.Player2Score</span>
                                                         </div>
@@ -558,8 +565,8 @@
 </div>
 
 @section Scripts {
-    <script src="~/lib/microsoft/signalr/dist/browser/signalr.js"></script>
-    <script>
+    <script src="~/lib/vendor/signalr/signalr.min.js"></script>
+    <script nonce="@ViewContext.HttpContext.GetCspNonce()">
         document.addEventListener("DOMContentLoaded", function () {
             // Setup SignalR connection for Live Bracket updating
             const connection = new signalR.HubConnectionBuilder()

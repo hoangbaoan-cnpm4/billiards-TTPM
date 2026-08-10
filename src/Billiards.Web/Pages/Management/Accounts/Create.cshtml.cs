@@ -1,4 +1,5 @@
 using Billiards.Web.Domain.Entities;
+using Billiards.Web.Security;
 using Billiards.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -29,12 +30,16 @@ namespace Billiards.Web.Pages.Management.Accounts
             public string Username { get; set; } = string.Empty;
 
             [Required(ErrorMessage = "Mật khẩu không được để trống")]
-            [StringLength(100, MinimumLength = 6)]
+            [StringLength(100, MinimumLength = 12)]
             [DataType(DataType.Password)]
             public string Password { get; set; } = string.Empty;
 
+            [Required]
+            public string Role { get; set; } = AppRoles.Referee;
+
             [DataType(DataType.Password)]
             [Display(Name = "Xác nhận mật khẩu")]
+            [Required]
             [Compare("Password", ErrorMessage = "Mật khẩu và mật khẩu xác nhận không khớp.")]
             public string ConfirmPassword { get; set; } = string.Empty;
         }
@@ -50,12 +55,29 @@ namespace Billiards.Web.Pages.Management.Accounts
                 return Page();
             }
 
+            if (!AppRoles.All.Contains(Input.Role))
+            {
+                ModelState.AddModelError(nameof(Input.Role), "Vai trò không hợp lệ.");
+                return Page();
+            }
+
             var user = new AppUser { UserName = Input.Username, EmailConfirmed = true };
             var result = await _userManager.CreateAsync(user, Input.Password);
 
             if (result.Succeeded)
             {
-                await _auditLogService.LogAsync("CREATE_ACCOUNT", "AppUser", user.Id, $"Created new account {user.UserName}");
+                var roleResult = await _userManager.AddToRoleAsync(user, Input.Role);
+                if (!roleResult.Succeeded)
+                {
+                    await _userManager.DeleteAsync(user);
+                    foreach (var error in roleResult.Errors)
+                    {
+                        ModelState.AddModelError(string.Empty, error.Description);
+                    }
+                    return Page();
+                }
+
+                await _auditLogService.LogAsync("CREATE_ACCOUNT", "AppUser", user.Id, $"Created new account {user.UserName} with role {Input.Role}");
                 TempData["Message"] = $"Đã tạo thành công tài khoản {user.UserName}";
                 return RedirectToPage("Index");
             }

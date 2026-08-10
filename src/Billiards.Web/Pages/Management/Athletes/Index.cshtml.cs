@@ -40,12 +40,17 @@ namespace Billiards.Web.Pages.Management.Athletes
 
         public async Task<IActionResult> OnPostEditAsync(Guid id, string newName)
         {
-            if (string.IsNullOrWhiteSpace(newName)) return RedirectToPage();
+            var trimmedName = newName?.Trim() ?? string.Empty;
+            if (trimmedName.Length is < 2 or > 100 || trimmedName.Any(char.IsControl))
+            {
+                TempData["ErrorMessage"] = "Tên vận động viên phải từ 2 đến 100 ký tự và không chứa ký tự điều khiển.";
+                return RedirectToPage();
+            }
 
             var athlete = await _context.Athletes.FindAsync(id);
             if (athlete != null)
             {
-                athlete.DisplayName = newName.Trim();
+                athlete.DisplayName = trimmedName;
                 athlete.NormalizedName = _nameNormalization.NormalizeName(athlete.DisplayName);
                 athlete.SearchName = _nameNormalization.CreateSearchName(athlete.NormalizedName);
                 athlete.UpdatedAtUtc = DateTime.UtcNow;

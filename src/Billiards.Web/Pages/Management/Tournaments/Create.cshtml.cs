@@ -19,23 +19,29 @@ namespace Billiards.Web.Pages.Management.Tournaments
         [BindProperty]
         public InputModel Input { get; set; } = new();
 
-        public class InputModel
+        public class InputModel : IValidatableObject
         {
             [Required(ErrorMessage = "Tên giải là bắt buộc")]
+            [StringLength(200, MinimumLength = 3)]
             public string Name { get; set; } = string.Empty;
 
             [Required(ErrorMessage = "Đường dẫn Slug là bắt buộc")]
             [RegularExpression(@"^[a-z0-9-]+$", ErrorMessage = "Slug chỉ chứa chữ thường, số và dấu gạch ngang")]
+            [StringLength(100, MinimumLength = 3)]
             public string Slug { get; set; } = string.Empty;
 
             [Required]
+            [EnumDataType(typeof(PoolGameType))]
             public PoolGameType GameType { get; set; } = PoolGameType.Pool9;
 
             [Required]
+            [EnumDataType(typeof(TournamentFormat))]
             public TournamentFormat Format { get; set; } = TournamentFormat.Singles;
 
+            [StringLength(1000)]
             public string? ShortDescription { get; set; }
 
+            [StringLength(50000)]
             public string? RulesContent { get; set; }
 
             [Required]
@@ -47,12 +53,23 @@ namespace Billiards.Web.Pages.Management.Tournaments
             public DateTime? ExpectedStartDate { get; set; }
             public DateTime? ExpectedEndDate { get; set; }
 
+            [Range(2, 4096)]
             public int? MaxParticipants { get; set; }
 
             public bool IsRated { get; set; } = true;
 
             [Range(1, 10)]
             public int NumberOfTiers { get; set; } = 4;
+
+            public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+            {
+                if (RegistrationCloseAtUtc <= RegistrationOpenAtUtc)
+                    yield return new ValidationResult("Registration close time must be after open time.", [nameof(RegistrationCloseAtUtc)]);
+                if (ExpectedStartDate.HasValue && ExpectedStartDate.Value < RegistrationCloseAtUtc)
+                    yield return new ValidationResult("Expected start time cannot be before registration closes.", [nameof(ExpectedStartDate)]);
+                if (ExpectedEndDate.HasValue && ExpectedStartDate.HasValue && ExpectedEndDate.Value < ExpectedStartDate.Value)
+                    yield return new ValidationResult("Expected end time cannot be before expected start time.", [nameof(ExpectedEndDate)]);
+            }
         }
 
         public IActionResult OnGet()
@@ -62,6 +79,7 @@ namespace Billiards.Web.Pages.Management.Tournaments
 
         public async Task<IActionResult> OnPostAsync()
         {
+            ValidateProductionFormat();
             if (!ModelState.IsValid)
             {
                 return Page();
@@ -95,6 +113,19 @@ namespace Billiards.Web.Pages.Management.Tournaments
             await _context.SaveChangesAsync();
 
             return RedirectToPage("./Index");
+        }
+
+        private void ValidateProductionFormat()
+        {
+            if (Input.Format is not (TournamentFormat.Singles or TournamentFormat.Doubles))
+            {
+                ModelState.AddModelError("Input.Format", "Production V1 chỉ hỗ trợ Singles và Doubles.");
+            }
+
+            if (Input.Format == TournamentFormat.Doubles && Input.IsRated)
+            {
+                ModelState.AddModelError("Input.IsRated", "Giải Doubles bắt buộc không tính Global Rating.");
+            }
         }
     }
 }

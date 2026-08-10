@@ -38,18 +38,19 @@ Hệ thống phải giải quyết đầy đủ các nhu cầu sau:
 
 ### 3.1. Tài khoản và người dùng
 
-- Chỉ có một loại tài khoản vận hành.
-- Mọi tài khoản vận hành có toàn quyền như nhau.
-- Không có role, permission hoặc phân quyền theo giải.
-- Không phân biệt quản trị viên, ban tổ chức và trọng tài.
+- Dùng RBAC với ba role: `Admin`, `Referee`, `Viewer`.
+- `Admin` quản trị cấu hình, tài khoản, giải đấu và có quyền mở lại kết quả.
+- `Referee` được điều hành các trận đấu và xác nhận kết quả trong phạm vi được cấp.
+- `Viewer` chỉ được xem, không có quyền thay đổi dữ liệu nghiệp vụ.
 - Vận động viên không có tài khoản đăng nhập.
 - Khách xem thông tin công khai không cần đăng nhập.
 
 ### 3.2. Nội dung thi đấu
 
 - Chỉ hỗ trợ Pool 8 bi, Pool 9 bi và Pool 10 bi.
-- Chỉ hỗ trợ thi đấu cá nhân trong phiên bản 1.
-- Không hỗ trợ đôi hoặc đội trong phiên bản 1.
+- Phiên bản Production V1 hỗ trợ `Singles` và `Doubles`.
+- `Doubles` luôn có `IsRated = false`; không tạo `RatingTransaction` cho thành viên đội đôi.
+- Không hỗ trợ `Team` trong phiên bản 1.
 
 ### 3.3. Rating và tier
 
@@ -668,7 +669,7 @@ Ví dụ mặc định cho bốn tier:
 
 - Một stage có thể dùng ma trận mặc định của giải hoặc có ma trận riêng.
 - Khi không có override, dùng ma trận giải.
-- Cho phép một stage tắt toàn bộ chấp bằng cách đặt mọi cặp về 0.
+- Cho phép một stage tắt toàn bộ chấp bằng `UseTournamentHandicapMatrix = false`.
 - Khi race của stage thay đổi, phải kiểm tra lại tất cả mức chấp.
 
 ### HANDI-03: Chụp điểm chấp vào trận
@@ -677,8 +678,12 @@ Khi tạo trận:
 
 1. Đọc tier đã khóa của hai entrant.
 2. Đọc quy tắc chấp có hiệu lực của stage.
-3. Ghi `HandicapA` và `HandicapB` trực tiếp vào Match.
+3. Ghi `Player1HandicapRacks` và `Player2HandicapRacks` trực tiếp vào Match.
 4. Chỉ một trong hai giá trị được lớn hơn 0.
+
+Match đồng thời chụp bất biến `RaceTo`, `WinByTwo`, `MaxRace`, `BreakRule` và `RulesSnapshotVersion`. `Player1Score`/`Player2Score` là tỷ số chính thức để hiển thị; `Player1ActualRacks`/`Player2ActualRacks` được tổng hợp từ các `MatchRack` chưa hoàn tác và là dữ liệu duy nhất dùng tính rating.
+
+Ví dụ chạm 5, bên B được chấp 2, rack thực tế A–B là 4–3: tỷ số chính thức là 4–5 nhưng rating Singles chỉ dùng 4–3.
 
 Sửa ma trận sau đó không tự đổi trận đã bắt đầu hoặc đã kết thúc. Với trận `Scheduled` chưa bắt đầu, hệ thống cung cấp thao tác “Áp dụng lại mức chấp” có xem trước và xác nhận.
 
@@ -1141,7 +1146,7 @@ Các entity tối thiểu:
 - Unique `(TournamentId, AthleteId)` trên TournamentEntrant.
 - Unique `(StageId, StrongerTier, WeakerTier)` trên TierHandicapRule.
 - Unique `(GroupId, TournamentEntrantId)` trên GroupMember.
-- Unique `(MatchId, RackNumber)` trên MatchRack chưa bị xóa.
+- Unique `(MatchId, Sequence)` trên MatchRack; khi hoàn tác vẫn giữ sequence cũ và rack mới dùng sequence tiếp theo.
 - Index `Athlete.NormalizedName`.
 - Index `Athlete.SearchName`.
 - Index `Athlete.GlobalRating` giảm dần.

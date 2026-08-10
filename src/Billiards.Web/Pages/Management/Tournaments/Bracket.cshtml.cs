@@ -31,7 +31,8 @@ namespace Billiards.Web.Pages.Management.Tournaments
             TournamentStage? stage;
             if (stageId.HasValue && stageId > 0)
             {
-                stage = await _context.TournamentStages.FindAsync(stageId.Value);
+                stage = await _context.TournamentStages.SingleOrDefaultAsync(item =>
+                    item.Id == stageId.Value && item.TournamentId == id);
             }
             else
             {
@@ -51,9 +52,9 @@ namespace Billiards.Web.Pages.Management.Tournaments
             Stage = stage;
 
             Matches = await _context.Matches
-                .Include(m => m.Player1).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
-                .Include(m => m.Player2).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
-                .Include(m => m.Winner).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .Include(m => m.Player1!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .Include(m => m.Player2!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .Include(m => m.Winner!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
                 .Where(m => m.StageId == stage.Id)
                 .OrderBy(m => m.BracketNode)
                 .ToListAsync();

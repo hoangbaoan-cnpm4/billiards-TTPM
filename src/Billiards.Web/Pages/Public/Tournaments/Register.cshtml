@@ -95,7 +95,7 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
+    <script nonce="@ViewContext.HttpContext.GetCspNonce()">
         document.addEventListener("DOMContentLoaded", function () {
             var athleteSelect = document.getElementById("athleteSelect");
             var changeNameWrapper = document.getElementById("changeNameWrapper");

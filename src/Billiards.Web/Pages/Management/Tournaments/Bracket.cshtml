@@ -10,7 +10,7 @@
         <div class="text-sm font-medium text-gray-500 dark:text-gray-400">Giải đấu: @Model.Tournament.Name</div>
     </div>
     <div class="flex flex-wrap gap-2">
-        <a href="/management/tournaments/@Model.Tournament.Id/stages" class="inline-flex justify-center items-center gap-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 py-2 px-4 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors shadow-sm" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+        <a href="/management/tournaments/@Model.Tournament.Id/stages" class="inline-flex justify-center items-center gap-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 py-2 px-4 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors shadow-sm" data-history-back>
             <i class="bi bi-arrow-left"></i> Trở về Vòng đấu
         </a>
     </div>
@@ -21,11 +21,11 @@
 {
     var allNodes = Model.Matches.Where(m => m.BracketNode != null).ToList();
     
-    var seBracket = allNodes.Where(m => m.BracketNode.StartsWith("R")).GroupBy(m => m.BracketNode.Split('-')[0]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
-    var wBracket = allNodes.Where(m => m.BracketNode.StartsWith("W-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
-    var lBracket = allNodes.Where(m => m.BracketNode.StartsWith("L-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
-    var gfBracket = allNodes.Where(m => m.BracketNode.StartsWith("GF")).GroupBy(m => "Chung Kết Tổng").ToList();
-    var swBracket = allNodes.Where(m => m.BracketNode.StartsWith("SW-")).GroupBy(m => m.BracketNode.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+    var seBracket = allNodes.Where(m => m.BracketNode!.StartsWith("R")).GroupBy(m => m.BracketNode!.Split('-')[0]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+    var wBracket = allNodes.Where(m => m.BracketNode!.StartsWith("W-")).GroupBy(m => m.BracketNode!.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+    var lBracket = allNodes.Where(m => m.BracketNode!.StartsWith("L-")).GroupBy(m => m.BracketNode!.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
+    var gfBracket = allNodes.Where(m => m.BracketNode!.StartsWith("GF")).GroupBy(m => "Chung Kết Tổng").ToList();
+    var swBracket = allNodes.Where(m => m.BracketNode!.StartsWith("SW-")).GroupBy(m => m.BracketNode!.Split('-')[1]).OrderBy(g => int.Parse(g.Key.Replace("R", ""))).ToList();
     var thirdPlaceBracket = allNodes.Where(m => m.BracketNode == "3RD").GroupBy(m => "Tranh Hạng 3").ToList();
 
     var bracketList = new List<(string Title, string Color, List<IGrouping<string, Match>> Data)>
@@ -71,13 +71,13 @@
                                     <div class="p-3 flex flex-col gap-2">
                                         <div class="flex justify-between items-center px-2 py-1.5 rounded-lg @(match.WinnerId == match.Player1Id ? "bg-primary/10 dark:bg-primary" : "")">
                                             <span class="text-sm truncate @(match.WinnerId == match.Player1Id ? "font-extrabold text-primary dark:text-white" : "font-semibold text-gray-700 dark:text-gray-300")">
-                                                @(match.Player1?.Athlete?.DisplayName ?? "(Trống / Bye)")
+                                                @(match.Player1?.DisplayName ?? "(Trống / Bye)")
                                             </span>
                                             <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-gray-900 dark:bg-gray-700 text-white text-xs font-bold">@match.Player1Score</span>
                                         </div>
                                         <div class="flex justify-between items-center px-2 py-1.5 rounded-lg @(match.WinnerId == match.Player2Id ? "bg-primary/10 dark:bg-primary" : "")">
                                             <span class="text-sm truncate @(match.WinnerId == match.Player2Id ? "font-extrabold text-primary dark:text-white" : "font-semibold text-gray-700 dark:text-gray-300")">
-                                                @(match.Player2?.Athlete?.DisplayName ?? "(Trống / Bye)")
+                                                @(match.Player2?.DisplayName ?? "(Trống / Bye)")
                                             </span>
                                             <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-gray-900 dark:bg-gray-700 text-white text-xs font-bold">@match.Player2Score</span>
                                         </div>

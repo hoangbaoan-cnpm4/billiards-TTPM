@@ -22,19 +22,21 @@ namespace Billiards.Web.Pages.Management.Accounts
         [BindProperty]
         public InputModel Input { get; set; } = new();
 
-        public AppUser TargetUser { get; set; }
+        public AppUser TargetUser { get; set; } = null!;
 
         public class InputModel
         {
+            [Required]
             public string UserId { get; set; } = string.Empty;
 
             [Required(ErrorMessage = "Mật khẩu mới không được để trống")]
-            [StringLength(100, MinimumLength = 6)]
+            [StringLength(100, MinimumLength = 12)]
             [DataType(DataType.Password)]
             public string NewPassword { get; set; } = string.Empty;
 
             [DataType(DataType.Password)]
             [Display(Name = "Xác nhận mật khẩu mới")]
+            [Required]
             [Compare("NewPassword", ErrorMessage = "Mật khẩu và mật khẩu xác nhận không khớp.")]
             public string ConfirmPassword { get; set; } = string.Empty;
         }
@@ -43,8 +45,9 @@ namespace Billiards.Web.Pages.Management.Accounts
         {
             if (string.IsNullOrEmpty(id)) return NotFound();
 
-            TargetUser = await _userManager.FindByIdAsync(id);
-            if (TargetUser == null) return NotFound();
+            var targetUser = await _userManager.FindByIdAsync(id);
+            if (targetUser == null) return NotFound();
+            TargetUser = targetUser;
 
             Input.UserId = id;
             return Page();
@@ -52,8 +55,9 @@ namespace Billiards.Web.Pages.Management.Accounts
 
         public async Task<IActionResult> OnPostAsync()
         {
-            TargetUser = await _userManager.FindByIdAsync(Input.UserId);
-            if (TargetUser == null) return NotFound();
+            var targetUser = await _userManager.FindByIdAsync(Input.UserId);
+            if (targetUser == null) return NotFound();
+            TargetUser = targetUser;
 
             if (!ModelState.IsValid)
             {

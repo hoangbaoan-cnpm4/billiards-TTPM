@@ -6,7 +6,7 @@
 
 <div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
     <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4 md:mb-0">Cơ cấu giải thưởng</h1>
-    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" data-history-back>
         Trở về
     </a>
 </div>
@@ -82,7 +82,7 @@
                                 </td>
                                 <td class="px-6 py-4 text-center">
                                     <form method="post" asp-page-handler="RemovePrize" asp-route-id="@Model.Tournament.Id" asp-route-prizeId="@p.Id">
-                                        <button type="submit" class="text-error hover:text-red-700 font-bold p-2 transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Xóa giải thưởng này?', true);">
+                                        <button type="submit" class="text-error hover:text-red-700 font-bold p-2 transition-colors" data-confirm-message="Xóa giải thưởng này?" data-confirm-danger="true">
                                             <i class="bi bi-trash text-lg"></i>
                                         </button>
                                     </form>

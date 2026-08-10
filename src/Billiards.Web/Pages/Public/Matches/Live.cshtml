@@ -12,7 +12,7 @@
 
     <!-- Fullscreen Button -->
     <div class="absolute top-6 right-6 z-50">
-        <button type="button" onclick="toggleFullscreen()" class="w-12 h-12 flex items-center justify-center bg-[var(--card-bg)] hover:bg-gray-100 dark:hover:bg-gray-800 border border-[var(--card-border)] rounded-full text-[var(--text-main)] transition-colors shadow-sm" title="Toàn màn hình">
+        <button type="button" data-toggle-fullscreen class="w-12 h-12 flex items-center justify-center bg-[var(--card-bg)] hover:bg-gray-100 dark:hover:bg-gray-800 border border-[var(--card-border)] rounded-full text-[var(--text-main)] transition-colors shadow-sm" title="Toàn màn hình">
             <i id="fullscreenIcon" class="bi bi-arrows-fullscreen text-xl"></i>
         </button>
     </div>
@@ -41,7 +41,7 @@
         <div class="w-full flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16">
             <!-- Player 1 -->
             <div class="flex-1 w-full flex flex-col items-center">
-                <h3 class="text-3xl md:text-5xl font-black mb-2 truncate max-w-full text-center" id="p1Name">@(Model.Match.Player1?.Athlete?.DisplayName ?? "Chưa xác định")</h3>
+                <h3 class="text-3xl md:text-5xl font-black mb-2 truncate max-w-full text-center" id="p1Name">@(Model.Match.Player1?.DisplayName ?? "Chưa xác định")</h3>
                 <p class="text-lg font-bold text-primary mb-6 text-center opacity-80">Hạng @(Model.Match.Player1?.FinalTier)</p>
                 <div class="w-full aspect-[4/3] max-w-[400px] flex items-center justify-center bg-[var(--card-bg)] border-t-8 border-primary rounded-3xl shadow-xl transition-transform duration-300 transform hover:scale-105 relative overflow-hidden group">
                     <div class="absolute inset-0 bg-gradient-to-t from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
@@ -66,17 +66,17 @@
                 <div class="w-20 h-20 rounded-full bg-[var(--card-bg)] border-2 border-[var(--card-border)] flex items-center justify-center mb-4 shadow-md">
                     <span class="text-3xl font-black italic opacity-30">VS</span>
                 </div>
-                @if(Model.Match.Stage.Race > 0)
+                @if(Model.Match.RaceTo > 0)
                 {
                     <div class="text-sm font-black text-white uppercase tracking-widest bg-primary px-6 py-2 rounded-full shadow-md">
-                        Chạm @Model.Match.Stage.Race
+                        Chạm @Model.Match.RaceTo
                     </div>
                 }
             </div>
 
             <!-- Player 2 -->
             <div class="flex-1 w-full flex flex-col items-center">
-                <h3 class="text-3xl md:text-5xl font-black mb-2 truncate max-w-full text-center" id="p2Name">@(Model.Match.Player2?.Athlete?.DisplayName ?? "Chưa xác định")</h3>
+                <h3 class="text-3xl md:text-5xl font-black mb-2 truncate max-w-full text-center" id="p2Name">@(Model.Match.Player2?.DisplayName ?? "Chưa xác định")</h3>
                 <p class="text-lg font-bold text-secondary mb-6 text-center opacity-80">Hạng @(Model.Match.Player2?.FinalTier)</p>
                 <div class="w-full aspect-[4/3] max-w-[400px] flex items-center justify-center bg-[var(--card-bg)] border-t-8 border-secondary rounded-3xl shadow-xl transition-transform duration-300 transform hover:scale-105 relative overflow-hidden group">
                     <div class="absolute inset-0 bg-gradient-to-t from-secondary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
@@ -109,8 +109,8 @@
             animation: bounceScore 0.5s ease;
         }
     </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
-    <script>
+    <script src="~/lib/vendor/signalr/signalr.min.js"></script>
+    <script nonce="@ViewContext.HttpContext.GetCspNonce()">
         function toggleFullscreen() {
             var elem = document.documentElement;
             var icon = document.getElementById('fullscreenIcon');

@@ -4,16 +4,20 @@ using Billiards.Web.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using Billiards.Web.Services;
 
 namespace Billiards.Web.Pages.Management.Tournaments
 {
     public class DetailsModel : PageModel
     {
         private readonly AppDbContext _context;
+        private readonly ITournamentArchiveService _archiveService;
 
-        public DetailsModel(AppDbContext context)
+        public DetailsModel(AppDbContext context, ITournamentArchiveService archiveService)
         {
             _context = context;
+            _archiveService = archiveService;
         }
 
         public Tournament Tournament { get; set; } = null!;
@@ -42,6 +46,8 @@ namespace Billiards.Web.Pages.Management.Tournaments
 
         public async Task<IActionResult> OnPostUpdateStatusAsync(int id, Billiards.Web.Domain.Enums.TournamentStatus status)
         {
+            if (!Enum.IsDefined(status)) return BadRequest("Trạng thái giải đấu không hợp lệ.");
+
             var tournament = await _context.Tournaments.FindAsync(id);
             if (tournament == null) return NotFound();
 
@@ -52,38 +58,19 @@ namespace Billiards.Web.Pages.Management.Tournaments
             return RedirectToPage(new { id });
         }
 
-        public async Task<IActionResult> OnPostSeedDummyDataAsync(int id)
+        public async Task<IActionResult> OnPostArchiveAsync(int id)
         {
-            var tournament = await _context.Tournaments.FindAsync(id);
-            if (tournament == null) return NotFound();
-
-            // Create 8 dummy athletes and entrants
-            var random = new Random();
-            for (int i = 1; i <= 8; i++)
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+            var result = await _archiveService.ArchiveAsync(id, userId);
+            if (!result.Success)
             {
-                var athlete = new Athlete
-                {
-                    DisplayName = $"Cơ thủ mẫu {i}",
-                    NormalizedName = $"co thu mau {i}",
-                    SearchName = $"co thu mau {i}",
-                    InternalNameKey = $"cothumau{i}",
-                    GlobalRating = random.Next(100, 500)
-                };
-                _context.Athletes.Add(athlete);
-                
-                var entrant = new TournamentEntrant
-                {
-                    Tournament = tournament,
-                    RatingSnapshot = athlete.GlobalRating,
-                    ProposedTier = random.Next(1, tournament.NumberOfTiers + 1),
-                    FinalTier = random.Next(1, tournament.NumberOfTiers + 1)
-                };
-                entrant.Members.Add(new TournamentEntrantMember { Athlete = athlete });
-                _context.TournamentEntrants.Add(entrant);
+                TempData["ErrorMessage"] = result.ErrorMessage;
+                return RedirectToPage(new { id });
             }
 
-            await _context.SaveChangesAsync();
-            return RedirectToPage(new { id });
+            TempData["SuccessMessage"] = "Giải đấu đã được lưu trữ.";
+            return RedirectToPage("/Management/Tournaments/Index");
         }
+
     }
 }

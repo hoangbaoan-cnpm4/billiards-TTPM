@@ -34,7 +34,10 @@
             </div>
             <div class="space-y-2">
                 <label asp-for="Input.Format" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Thể thức thi đấu</label>
-                <select asp-for="Input.Format" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-3 px-4 text-base transition-colors cursor-pointer" asp-items="Html.GetEnumSelectList<TournamentFormat>()"></select>
+                <select asp-for="Input.Format" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-3 px-4 text-base transition-colors cursor-pointer">
+                    <option value="@((int)TournamentFormat.Singles)">Singles</option>
+                    <option value="@((int)TournamentFormat.Doubles)">Doubles</option>
+                </select>
                 <span asp-validation-for="Input.Format" class="text-sm text-error font-medium block mt-1"></span>
             </div>
             <div class="space-y-2">

@@ -25,13 +25,18 @@ namespace Billiards.Web.Pages.Management.Tournaments
         public class InputModel
         {
             [Required]
+            [StringLength(150, MinimumLength = 2)]
             public string Title { get; set; } = string.Empty;
             
             [Required]
+            [Range(typeof(decimal), "0.01", "1000000000000")]
             public decimal Amount { get; set; }
             
+            [Required]
+            [RegularExpression("^[A-Z]{3}$")]
             public string Currency { get; set; } = "VND";
             
+            [StringLength(1000)]
             public string? Description { get; set; }
         }
 

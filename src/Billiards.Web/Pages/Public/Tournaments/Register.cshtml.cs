@@ -2,128 +2,136 @@ using System.ComponentModel.DataAnnotations;
 using Billiards.Web.Data;
 using Billiards.Web.Domain.Entities;
 using Billiards.Web.Domain.Enums;
-using Billiards.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
-namespace Billiards.Web.Pages.Public.Tournaments
+namespace Billiards.Web.Pages.Public.Tournaments;
+
+public class RegisterModel : PageModel
 {
-    public class RegisterModel : PageModel
+    private readonly AppDbContext _context;
+
+    public RegisterModel(AppDbContext context)
     {
-        private readonly AppDbContext _context;
-        private readonly INameNormalizationService _nameNormalization;
+        _context = context;
+    }
 
-        public RegisterModel(AppDbContext context, INameNormalizationService nameNormalization)
+    public Tournament Tournament { get; set; } = null!;
+
+    [BindProperty]
+    [StringLength(100, MinimumLength = 2, ErrorMessage = "Tên phải từ 2 đến 100 ký tự")]
+    public string? PlayerName { get; set; }
+
+    [BindProperty]
+    public Guid? ExistingAthleteId { get; set; }
+
+    [BindProperty]
+    public bool ChangeName { get; set; }
+
+    public List<Athlete> AvailableAthletes { get; set; } = new();
+    public bool IsSuccess { get; set; }
+
+    public async Task<IActionResult> OnGetAsync(string slug)
+    {
+        var tournament = await _context.Tournaments.SingleOrDefaultAsync(item => item.Slug == slug);
+        if (tournament is null) return NotFound();
+
+        Tournament = tournament;
+        if (Tournament.Status == TournamentStatus.RegistrationOpen)
         {
-            _context = context;
-            _nameNormalization = nameNormalization;
+            await LoadAvailableAthletesAsync();
         }
+        return Page();
+    }
 
-        public Tournament Tournament { get; set; } = null!;
+    public async Task<IActionResult> OnPostAsync(string slug)
+    {
+        var tournament = await _context.Tournaments.SingleOrDefaultAsync(item => item.Slug == slug);
+        if (tournament is null) return NotFound();
 
-        [BindProperty]
-        [StringLength(100, MinimumLength = 2, ErrorMessage = "Tên phải từ 2 đến 100 ký tự")]
-        public string? PlayerName { get; set; }
+        Tournament = tournament;
+        await LoadAvailableAthletesAsync();
 
-        [BindProperty]
-        public Guid? ExistingAthleteId { get; set; }
-
-        [BindProperty]
-        public bool ChangeName { get; set; }
-
-        public List<Athlete> AvailableAthletes { get; set; } = new();
-
-        public bool IsSuccess { get; set; }
-
-        public async Task<IActionResult> OnGetAsync(string slug)
+        if (Tournament.Status != TournamentStatus.RegistrationOpen)
         {
-            var tournament = await _context.Tournaments
-                .FirstOrDefaultAsync(t => t.Slug == slug);
-
-            if (tournament == null) return NotFound();
-
-            Tournament = tournament;
-
-            if (Tournament.Status != TournamentStatus.RegistrationOpen)
-            {
-                return Page(); // View will handle showing closed message
-            }
-
-            AvailableAthletes = await _context.Athletes
-                .OrderBy(a => a.DisplayName)
-                .ToListAsync();
-
+            ModelState.AddModelError(string.Empty, "Giải đấu không ở trạng thái mở đăng ký.");
             return Page();
         }
 
-        public async Task<IActionResult> OnPostAsync(string slug)
+        if (Tournament.Format == TournamentFormat.Team)
         {
-            var tournament = await _context.Tournaments
-                .FirstOrDefaultAsync(t => t.Slug == slug);
+            ModelState.AddModelError(string.Empty, "Production V1 không hỗ trợ đăng ký thể thức đồng đội.");
+            return Page();
+        }
 
-            if (tournament == null) return NotFound();
-
-            Tournament = tournament;
-
-            if (Tournament.Status != TournamentStatus.RegistrationOpen)
+        Athlete? selectedAthlete = null;
+        if (ExistingAthleteId is Guid selectedAthleteId)
+        {
+            selectedAthlete = await _context.Athletes.SingleOrDefaultAsync(athlete =>
+                athlete.Id == selectedAthleteId && athlete.IsActive && !athlete.IsMerged);
+            if (selectedAthlete is null)
             {
-                ModelState.AddModelError("", "Giải đấu không ở trạng thái mở đăng ký.");
-                return Page();
+                ModelState.AddModelError(nameof(ExistingAthleteId), "Vận động viên được chọn không hợp lệ.");
             }
-
-            AvailableAthletes = await _context.Athletes.OrderBy(a => a.DisplayName).ToListAsync();
-
-            if (ExistingAthleteId.HasValue && !ChangeName)
+            else if (!ChangeName)
             {
-                var existing = await _context.Athletes.FindAsync(ExistingAthleteId.Value);
-                if (existing != null)
-                {
-                    PlayerName = existing.DisplayName;
-                    ModelState.Remove("PlayerName");
-                }
+                PlayerName = selectedAthlete.DisplayName;
+                ModelState.Remove(nameof(PlayerName));
             }
+        }
 
-            if (string.IsNullOrWhiteSpace(PlayerName))
-            {
-                ModelState.AddModelError("PlayerName", "Vui lòng nhập họ tên.");
-            }
+        if (string.IsNullOrWhiteSpace(PlayerName))
+        {
+            ModelState.AddModelError(nameof(PlayerName), "Vui lòng nhập họ tên.");
+        }
+        else if (PlayerName.Any(char.IsControl))
+        {
+            ModelState.AddModelError(nameof(PlayerName), "Họ tên không được chứa ký tự điều khiển.");
+        }
 
-            if (!ModelState.IsValid)
-            {
-                return Page();
-            }
+        if (!ModelState.IsValid) return Page();
 
-            // Normalization
-            var normalizedInput = _nameNormalization.NormalizeName(PlayerName);
-            var searchInput = _nameNormalization.CreateSearchName(normalizedInput);
+        // Athlete identity is only resolved by ID. Names are display data and are never
+        // used to associate a request with an existing athlete.
+        if (selectedAthlete is not null && await _context.RegistrationRequests.AnyAsync(request =>
+                request.TournamentId == Tournament.Id &&
+                request.ExistingAthleteId == selectedAthlete.Id &&
+                (request.Status == RegistrationRequestStatus.Pending ||
+                 request.Status == RegistrationRequestStatus.Approved)))
+        {
+            ModelState.AddModelError(nameof(ExistingAthleteId), "Vận động viên này đã đăng ký hoặc đang chờ duyệt.");
+            return Page();
+        }
 
-            // Check existing request
-            var existingRequest = await _context.RegistrationRequests
-                .Where(r => r.TournamentId == Tournament.Id && 
-                           (r.Status == RegistrationRequestStatus.Pending || r.Status == RegistrationRequestStatus.Approved))
-                .ToListAsync();
+        _context.RegistrationRequests.Add(new RegistrationRequest
+        {
+            TournamentId = Tournament.Id,
+            PlayerName = PlayerName!.Trim(),
+            ExistingAthleteId = selectedAthlete?.Id,
+            Status = RegistrationRequestStatus.Pending,
+            CreatedAtUtc = DateTime.UtcNow
+        });
 
-            if (existingRequest.Any(r => _nameNormalization.NormalizeName(r.PlayerName) == normalizedInput))
-            {
-                ModelState.AddModelError("PlayerName", "Tên này đã được đăng ký hoặc đang chờ duyệt.");
-                return Page();
-            }
-
-            var request = new RegistrationRequest
-            {
-                TournamentId = Tournament.Id,
-                PlayerName = PlayerName.Trim(),
-                ExistingAthleteId = ExistingAthleteId,
-                Status = RegistrationRequestStatus.Pending,
-                CreatedAtUtc = DateTime.UtcNow
-            };
-
-            _context.RegistrationRequests.Add(request);
+        try
+        {
             await _context.SaveChangesAsync();
-
-            IsSuccess = true;
+        }
+        catch (DbUpdateException) when (selectedAthlete is not null)
+        {
+            ModelState.AddModelError(nameof(ExistingAthleteId), "Vận động viên này vừa được đăng ký ở một phiên khác.");
             return Page();
         }
+
+        IsSuccess = true;
+        return Page();
+    }
+
+    private async Task LoadAvailableAthletesAsync()
+    {
+        AvailableAthletes = await _context.Athletes
+            .Where(athlete => athlete.IsActive && !athlete.IsMerged)
+            .OrderBy(athlete => athlete.DisplayName)
+            .ToListAsync();
     }
 }

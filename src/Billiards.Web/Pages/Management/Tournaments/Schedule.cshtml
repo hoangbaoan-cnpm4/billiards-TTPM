@@ -41,7 +41,7 @@
                         <span class="ml-2 text-sm font-bold text-gray-900 dark:text-gray-300">Bỏ qua Thứ 7 & Chủ Nhật</span>
                     </label>
                     <div class="pt-4">
-                        <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white px-6 py-3 rounded-xl font-bold hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Toàn bộ lịch thi đấu cũ sẽ bị ghi đè. Bạn có chắc không?', true);">
+                        <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white px-6 py-3 rounded-xl font-bold hover:bg-opacity-90 transition-all" data-confirm-message="Toàn bộ lịch thi đấu cũ sẽ bị ghi đè. Bạn có chắc không?" data-confirm-danger="true">
                             Thực thi Auto-Schedule
                         </button>
                     </div>
@@ -86,22 +86,22 @@
                                             </div>
                                             <div class="flex items-center gap-2">
                                                 <span class="font-semibold text-gray-900 dark:text-white truncate max-w-[120px]">
-                                                    @(match.Player1?.Athlete?.DisplayName ?? "___")
+                                                    @(match.Player1?.DisplayName ?? "___")
                                                 </span>
                                                 <span class="text-gray-400 text-xs">vs</span>
                                                 <span class="font-semibold text-gray-900 dark:text-white truncate max-w-[120px]">
-                                                    @(match.Player2?.Athlete?.DisplayName ?? "___")
+                                                    @(match.Player2?.DisplayName ?? "___")
                                                 </span>
                                             </div>
                                             @if(match.StartedAtUtc != null)
                                             {
-                                                <div class="text-[10px] text-[var(--color-primary)] font-bold mt-1">Đã bắt đầu lúc: @match.StartedAtUtc.Value.ToLocalTime().ToString("HH:mm dd/MM")</div>
+                                                <div class="text-[10px] text-[var(--color-primary)] font-bold mt-1">Đã bắt đầu lúc: @Model.ToTournamentLocal(match.StartedAtUtc.Value).ToString("HH:mm dd/MM")</div>
                                             }
                                         </td>
                                         <td class="px-4 py-3">
                                             <input type="datetime-local" :class="isRowDirty ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/50' : 'border-gray-300 dark:border-gray-600'" class="block w-full rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-1.5 px-2 text-sm transition-colors" 
                                                    name="ScheduledTimes[@match.Id]" 
-                                                   value="@(match.ScheduledTimeUtc.HasValue ? match.ScheduledTimeUtc.Value.ToLocalTime().ToString("yyyy-MM-ddTHH:mm") : "")" />
+                                                   value="@(Model.ScheduledTimes.GetValueOrDefault(match.Id)?.ToString("yyyy-MM-ddTHH:mm") ?? "")" />
                                         </td>
                                         <td class="px-4 py-3">
                                             <input type="text" :class="isRowDirty ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/50' : 'border-gray-300 dark:border-gray-600'" placeholder="vd: Bàn 1" class="block w-full rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-1.5 px-2 text-sm transition-colors" 

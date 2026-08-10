@@ -6,7 +6,7 @@
 
 <div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
     <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4 md:mb-0">Phân hạng (Tiers)</h1>
-    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" data-history-back>
         Trở về
     </a>
 </div>
@@ -42,13 +42,13 @@
     <div class="p-6">
         <div class="flex flex-col sm:flex-row gap-4">
             <form method="post" asp-page-handler="Snapshot" class="w-full sm:w-auto">
-                <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Điều này sẽ lấy toàn bộ người đăng ký Đã Duyệt vào danh sách thi đấu và chốt điểm Rating. Bạn có chắc không?', true);">
+                <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" data-confirm-message="Điều này sẽ lấy toàn bộ người đăng ký Đã Duyệt vào danh sách thi đấu và chốt điểm Rating. Bạn có chắc không?" data-confirm-danger="true">
                     <i class="bi bi-camera"></i> 1. Chốt danh sách & Lấy Rating
                 </button>
             </form>
             
             <form method="post" asp-page-handler="AutoDivide" class="w-full sm:w-auto">
-                <button type="submit" class="w-full flex justify-center items-center gap-2 @(Model.Entrants.Any() ? "bg-primary hover:bg-primary shadow-md shadow-green-500/30 text-white" : "bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed") px-6 py-3 rounded-xl font-bold transition-all" @(Model.Entrants.Any() ? "" : "disabled") @(Model.Entrants.Any() ? Html.Raw("onclick=\"event.preventDefault(); window.appConfirm(this, 'Chia lại Tier cho toàn bộ VĐV dựa trên nhận diện khoảng cách trình độ (Rating Gaps). Bạn có chắc không?', true);\"") : "")>
+                <button type="submit" class="w-full flex justify-center items-center gap-2 @(Model.Entrants.Any() ? "bg-primary hover:bg-primary shadow-md shadow-green-500/30 text-white" : "bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed") px-6 py-3 rounded-xl font-bold transition-all" @(Model.Entrants.Any() ? "" : "disabled") data-confirm-message="Chia lại Tier cho toàn bộ VĐV dựa trên nhận diện khoảng cách trình độ (Rating Gaps). Bạn có chắc không?" data-confirm-danger="true">
                     <i class="bi bi-diagram-3"></i> 2. Auto Chia Tier (Smart Clustering)
                     <span class="relative group cursor-help ml-1">
                         <i class="bi bi-info-circle text-current opacity-70"></i>
@@ -78,8 +78,10 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-                    @foreach (var entrant in Model.Entrants)
+                    @foreach (var entrantItem in Model.Entrants)
                     {
+                        var entrant = entrantItem ?? throw new InvalidOperationException("Danh sách VĐV chứa phần tử rỗng.");
+                        var entrantId = entrant.Id;
                         <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors">
                             <td class="px-6 py-4">
                                 @if (!string.IsNullOrEmpty(entrant.TeamName))
@@ -98,18 +100,18 @@
                                 else if (entrant.Athlete != null)
                                 {
                                     <strong class="text-gray-900 dark:text-white">@entrant?.Athlete?.DisplayName</strong>
-                                    @if (entrant.Athlete.IsNewbie)
+                                    @if (entrant?.Athlete?.IsNewbie == true)
                                     {
                                         <span class="inline-flex items-center ml-2 px-2 py-0.5 rounded text-xs font-bold bg-secondary/10 text-secondary dark:bg-secondary/20 dark:text-secondary">Mới</span>
                                     }
                                 }
                             </td>
-                            <td class="px-6 py-4 font-mono font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@entrant.RatingSnapshot</td>
-                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400 font-medium">@entrant.RatedMatchCountSnapshot</td>
+                            <td class="px-6 py-4 font-mono font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@(entrant?.RatingSnapshot)</td>
+                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400 font-medium">@(entrant?.RatedMatchCountSnapshot)</td>
                             <td class="px-6 py-4">
-                                @if(entrant.ProposedTier.HasValue)
+                                @if (entrant?.ProposedTier is int proposedTier)
                                 {
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-200 text-gray-800 dark:bg-slate-700 dark:text-gray-200">Hạng @entrant.ProposedTier</span>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-200 text-gray-800 dark:bg-slate-700 dark:text-gray-200">Hạng @proposedTier</span>
                                 }
                                 else
                                 {
@@ -118,12 +120,12 @@
                             </td>
                             <td class="px-6 py-4">
                                 <input type="number" class="block w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2 px-3 text-sm font-bold text-center transition-colors" 
-                                       name="FinalTiers[@entrant.Id]" 
-                                       value="@Model.FinalTiers[entrant.Id]" 
+                                       name="FinalTiers[@entrantId]"
+                                       value="@Model.FinalTiers[entrantId]"
                                        min="1" max="@Model.Tournament.NumberOfTiers" />
                             </td>
                             <td class="px-6 py-4 text-right">
-                                <button type="submit" asp-page-handler="RemoveEntrant" asp-route-id="@Model.Tournament.Id" asp-route-entrantId="@entrant.Id" class="inline-flex items-center px-3 py-1.5 border border-error text-error rounded-lg font-bold hover:bg-error hover:text-white transition-colors shadow-sm" onclick="event.preventDefault(); window.appConfirm(this, 'Bạn muốn loại VĐV này khỏi danh sách thi đấu?', true);">
+                                <button type="submit" asp-page-handler="RemoveEntrant" asp-route-id="@Model.Tournament.Id" asp-route-entrantId="@entrantId" class="inline-flex items-center px-3 py-1.5 border border-error text-error rounded-lg font-bold hover:bg-error hover:text-white transition-colors shadow-sm" data-confirm-message="Bạn muốn loại VĐV này khỏi danh sách thi đấu?" data-confirm-danger="true">
                                     <i class="bi bi-trash mr-1"></i> Xóa
                                 </button>
                             </td>

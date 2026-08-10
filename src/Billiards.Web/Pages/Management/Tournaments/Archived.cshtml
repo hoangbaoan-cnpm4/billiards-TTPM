@@ -1,0 +1,56 @@
+@page "/management/tournaments/archived"
+@model Billiards.Web.Pages.Management.Tournaments.ArchivedModel
+@{
+    ViewData["Title"] = "Giải đấu đã lưu trữ";
+}
+
+<div class="mb-8 flex flex-col justify-between gap-4 border-b border-gray-200 pb-4 sm:flex-row sm:items-center dark:border-gray-700">
+    <div>
+        <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">Giải đấu đã lưu trữ</h1>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Khôi phục giải đấu để đưa về trạng thái bản nháp.</p>
+    </div>
+    <a href="/management/tournaments" class="rounded-xl border border-gray-300 px-4 py-2 text-sm font-bold hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-slate-800">
+        <i class="bi bi-arrow-left me-1"></i> Danh sách giải
+    </a>
+</div>
+
+<div class="tactile-card overflow-hidden rounded-xl shadow-sm">
+    @if (Model.Tournaments.Count == 0)
+    {
+        <div class="p-12 text-center text-gray-500 dark:text-gray-400">
+            <i class="bi bi-archive text-5xl"></i>
+            <p class="mt-3 font-medium">Chưa có giải đấu nào được lưu trữ.</p>
+        </div>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-gray-100/80 text-sm text-gray-500 dark:bg-slate-800/80 dark:text-gray-400">
+                    <tr>
+                        <th class="px-6 py-4">Tên giải</th>
+                        <th class="px-6 py-4">Ngày lưu trữ</th>
+                        <th class="px-6 py-4 text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    @foreach (var tournament in Model.Tournaments)
+                    {
+                        <tr>
+                            <td class="px-6 py-4 font-bold text-gray-900 dark:text-white">@tournament.Name</td>
+                            <td class="px-6 py-4 text-sm">@tournament.DeletedAtUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="px-6 py-4 text-right">
+                                <form method="post" asp-page-handler="Restore" class="inline" data-confirm-message="Khôi phục giải đấu này về trạng thái bản nháp?" data-confirm-danger="false">
+                                    <input type="hidden" name="id" value="@tournament.Id" />
+                                    <button type="submit" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i> Khôi phục
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: src/Billiards.Web/package-lock.json
+
+      - name: Restore tools and dependencies
+        run: |
+          dotnet tool restore
+          dotnet restore Billiards.slnx
+          npm ci --prefix src/Billiards.Web
+
+      - name: Build frontend
+        run: npm run build --prefix src/Billiards.Web
+
+      - name: Build and test
+        run: |
+          dotnet build Billiards.slnx --configuration Release --no-restore
+          dotnet test Billiards.slnx --configuration Release --no-build --no-restore --logger "trx;LogFileName=tests.trx"
+
+      - name: Verify EF model is represented by migrations
+        run: >-
+          dotnet tool run dotnet-ef migrations has-pending-model-changes
+          --project src/Billiards.Web/Billiards.Web.csproj
+          --startup-project src/Billiards.Web/Billiards.Web.csproj
+          --configuration Release --no-build
+
+      - name: Publish IIS artifact
+        run: >-
+          dotnet publish src/Billiards.Web/Billiards.Web.csproj
+          --configuration Release --runtime win-x64 --self-contained false
+          --output artifacts/iis
+
+      - name: Build Windows migration bundle
+        run: >-
+          dotnet tool run dotnet-ef migrations bundle
+          --project src/Billiards.Web/Billiards.Web.csproj
+          --startup-project src/Billiards.Web/Billiards.Web.csproj
+          --configuration Release --runtime win-x64 --self-contained
+          --output artifacts/migration/efbundle.exe --force
+
+      - name: Include operations scripts
+        run: cp -R scripts artifacts/scripts
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: billiards-iis-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14

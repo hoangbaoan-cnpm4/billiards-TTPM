@@ -22,6 +22,7 @@
                 <tr class="bg-gray-100/80 dark:bg-slate-800/80 text-gray-500 dark:text-gray-400 text-sm font-bold border-b border-gray-200 dark:border-gray-700">
                     <th class="px-6 py-4">Tên đăng nhập</th>
                     <th class="px-6 py-4">Trạng thái</th>
+                    <th class="px-6 py-4">VĐV liên kết</th>
                     <th class="px-6 py-4 text-right">Thao tác</th>
                 </tr>
             </thead>
@@ -30,6 +31,7 @@
                 {
                     var isLocked = UserManager.IsLockedOutAsync(user).Result;
                     var isCurrent = user.Id == Model.CurrentUserId;
+                    var isProtectedAdmin = Model.ProtectedAdminUserIds.Contains(user.Id);
                     <tr class="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors">
                         <td class="px-6 py-4">
                             <div class="flex items-center gap-2">
@@ -56,6 +58,26 @@
                                 </span>
                             }
                         </td>
+                        <td class="px-6 py-4">
+                            <form method="post" asp-page-handler="LinkAthlete" class="flex min-w-64 items-center gap-2">
+                                <input type="hidden" name="userId" value="@user.Id" />
+                                <select name="athleteId" class="min-w-0 flex-1 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-600 dark:bg-slate-800">
+                                    <option value="">— Chưa liên kết —</option>
+                                    @foreach (var athlete in Model.Athletes)
+                                    {
+                                        if (user.LinkedAthleteId == athlete.Id)
+                                        {
+                                            <option value="@athlete.Id" selected>@athlete.DisplayName</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@athlete.Id">@athlete.DisplayName</option>
+                                        }
+                                    }
+                                </select>
+                                <button type="submit" class="rounded bg-blue-600 px-2 py-1.5 text-xs font-bold text-white hover:bg-blue-700">Lưu</button>
+                            </form>
+                        </td>
                         <td class="px-6 py-4 text-right">
                             <form method="post" asp-page-handler="ToggleLock" asp-route-id="@user.Id" class="inline-flex items-center gap-2">
                                 <a href="/management/accounts/reset-password/@user.Id" class="inline-flex items-center px-3 py-1.5 border border-tertiary text-tertiary rounded-lg font-bold hover:bg-tertiary hover:text-white transition-colors" title="Đặt lại mật khẩu">
@@ -63,13 +85,13 @@
                                 </a>
                                 @if (isLocked)
                                 {
-                                    <button type="submit" class="inline-flex items-center px-3 py-1.5 border border-primary text-primary rounded-lg font-bold hover:bg-primary hover:text-white transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Mở khóa tài khoản này?', false);">
+                                    <button type="submit" class="inline-flex items-center px-3 py-1.5 border border-primary text-primary rounded-lg font-bold hover:bg-primary hover:text-white transition-colors" data-confirm-message="Mở khóa tài khoản này?" data-confirm-danger="false">
                                         <i class="bi bi-unlock mr-1.5"></i> Mở khóa
                                     </button>
                                 }
                                 else
                                 {
-                                    <button type="submit" class="inline-flex items-center px-3 py-1.5 border border-error text-error rounded-lg font-bold hover:bg-error hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed" @(isCurrent ? "disabled" : "") onclick="event.preventDefault(); window.appConfirm(this, 'Khóa tài khoản này?', true);">
+                                    <button type="submit" class="inline-flex items-center px-3 py-1.5 border border-error text-error rounded-lg font-bold hover:bg-error hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed" @(isCurrent || isProtectedAdmin ? "disabled" : "") data-confirm-message="Khóa tài khoản này?" data-confirm-danger="true" title="@(isProtectedAdmin ? "Không thể khóa Admin đang hoạt động cuối cùng" : "Khóa tài khoản")">
                                         <i class="bi bi-lock mr-1.5"></i> Khóa
                                     </button>
                                 }

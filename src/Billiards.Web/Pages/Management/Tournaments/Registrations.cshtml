@@ -11,12 +11,12 @@
         @if (Model.Tournament.Format == TournamentFormat.Doubles)
         {
             <form method="post" asp-page-handler="PairRandomDoubles" class="inline">
-                <button type="submit" class="inline-flex items-center px-4 py-2 bg-purple-600 text-white rounded-xl font-bold hover:bg-purple-700 transition-colors shadow-sm" onclick="event.preventDefault(); window.appConfirm(this, 'Hành động này sẽ ghép đôi ngẫu nhiên tất cả các VĐV ĐÃ DUYỆT (theo thứ tự Tier) thành các Đội/Cặp. Bạn có chắc không?', true);">
+                <button type="submit" class="inline-flex items-center px-4 py-2 bg-purple-600 text-white rounded-xl font-bold hover:bg-purple-700 transition-colors shadow-sm" data-confirm-message="Hành động này sẽ ghép đôi ngẫu nhiên tất cả các VĐV ĐÃ DUYỆT (theo thứ tự Tier) thành các Đội/Cặp. Bạn có chắc không?" data-confirm-danger="true">
                     <i class="bi bi-people-fill mr-2"></i> Ghép đôi ngẫu nhiên
                 </button>
             </form>
         }
-        <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+        <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" data-history-back>
             Trở về
         </a>
     </div>
@@ -106,7 +106,7 @@
                                             </button>
                                         </form>
                                         <form method="post" asp-page-handler="Reject" asp-route-id="@Model.Tournament.Id" asp-route-requestId="@req.Id">
-                                            <button type="submit" class="inline-flex items-center px-3 py-1.5 bg-error text-white rounded-lg font-bold hover:bg-opacity-90 transition-colors shadow-sm shadow-error/20" onclick="event.preventDefault(); window.appConfirm(this, 'Từ chối đăng ký này?', true);">
+                                            <button type="submit" class="inline-flex items-center px-3 py-1.5 bg-error text-white rounded-lg font-bold hover:bg-opacity-90 transition-colors shadow-sm shadow-error/20" data-confirm-message="Từ chối đăng ký này?" data-confirm-danger="true">
                                                 Từ chối
                                             </button>
                                         </form>
@@ -163,7 +163,7 @@
                                 <td class="px-6 py-3 font-medium text-gray-600 dark:text-gray-300">@(req.ReviewedAtUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))</td>
                                 <td class="px-6 py-3 text-right whitespace-nowrap">
                                     <form method="post" class="inline">
-                                        <button type="submit" asp-page-handler="Undo" asp-route-id="@Model.Tournament.Id" asp-route-requestId="@req.Id" class="inline-flex items-center px-3 py-1.5 border border-[var(--color-secondary)] text-[var(--color-secondary)] rounded-lg font-bold hover:bg-[var(--color-secondary)] hover:text-white transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Bạn muốn đưa đăng ký này về trạng thái Chờ duyệt?', false);">
+                                        <button type="submit" asp-page-handler="Undo" asp-route-id="@Model.Tournament.Id" asp-route-requestId="@req.Id" class="inline-flex items-center px-3 py-1.5 border border-[var(--color-secondary)] text-[var(--color-secondary)] rounded-lg font-bold hover:bg-[var(--color-secondary)] hover:text-white transition-colors" data-confirm-message="Bạn muốn đưa đăng ký này về trạng thái Chờ duyệt?" data-confirm-danger="false">
                                             Hoàn tác
                                         </button>
                                     </form>

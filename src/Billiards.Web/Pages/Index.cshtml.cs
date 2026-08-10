@@ -49,8 +49,8 @@ public class IndexModel : PageModel
 
         LiveMatches = await _context.Matches
             .Include(m => m.Tournament)
-            .Include(m => m.Player1).ThenInclude(e => e.Members).ThenInclude(mem => mem.Athlete)
-            .Include(m => m.Player2).ThenInclude(e => e.Members).ThenInclude(mem => mem.Athlete)
+            .Include(m => m.Player1!).ThenInclude(e => e.Members).ThenInclude(mem => mem.Athlete)
+            .Include(m => m.Player2!).ThenInclude(e => e.Members).ThenInclude(mem => mem.Athlete)
             .Where(m => m.Status == MatchStatus.InProgress)
             .OrderByDescending(m => m.StartedAtUtc)
             .Take(4)

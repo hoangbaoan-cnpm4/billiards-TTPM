@@ -4,6 +4,7 @@ using Billiards.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 
 namespace Billiards.Web.Pages.Management.Athletes
 {
@@ -11,20 +12,25 @@ namespace Billiards.Web.Pages.Management.Athletes
     {
         private readonly AppDbContext _context;
         private readonly IAuditLogService _audit;
+        private readonly IRatingService _ratingService;
 
-        public MergeModel(AppDbContext context, IAuditLogService audit)
+        public MergeModel(AppDbContext context, IAuditLogService audit, IRatingService ratingService)
         {
             _context = context;
             _audit = audit;
+            _ratingService = ratingService;
         }
 
         public Athlete SourceAthlete { get; set; } = null!;
         public IList<Athlete> TargetCandidates { get; set; } = new List<Athlete>();
 
         [BindProperty]
+        [Required]
         public Guid TargetId { get; set; }
 
         [BindProperty]
+        [Required]
+        [StringLength(500, MinimumLength = 5)]
         public string Reason { get; set; } = string.Empty;
 
         public async Task<IActionResult> OnGetAsync(Guid id)
@@ -49,7 +55,7 @@ namespace Billiards.Web.Pages.Management.Athletes
             var source = await _context.Athletes.FindAsync(id);
             var target = await _context.Athletes.FindAsync(TargetId);
 
-            if (source == null || target == null || source.IsMerged || target.IsMerged)
+            if (source == null || target == null || source.Id == target.Id || source.IsMerged || target.IsMerged)
             {
                 ModelState.AddModelError("", "Dữ liệu không hợp lệ.");
                 return await OnGetAsync(id);
@@ -91,15 +97,15 @@ namespace Billiards.Web.Pages.Management.Athletes
                     rating.AthleteId = target.Id;
                 }
 
-                // Update counts on Target (rough approximation for v1)
-                target.RatedMatchCount += source.RatedMatchCount;
-                
                 // Mark source as merged
                 source.IsMerged = true;
                 source.MergedTargetId = target.Id;
+                source.GlobalRating = 1000;
+                source.RatedMatchCount = 0;
                 source.UpdatedAtUtc = DateTime.UtcNow;
 
                 await _context.SaveChangesAsync();
+                await _ratingService.RebuildAllFromHistoryAsync(HttpContext.RequestAborted);
 
                 await _audit.LogAsync("Merge", "Athlete", source.Id.ToString(), $"Đã gộp vào {target.Id} ({target.DisplayName}). Lý do: {Reason}");
 
@@ -111,6 +117,7 @@ namespace Billiards.Web.Pages.Management.Athletes
             catch (Exception)
             {
                 await transaction.RollbackAsync();
+                _context.ChangeTracker.Clear();
                 ModelState.AddModelError("", "Có lỗi xảy ra khi gộp dữ liệu.");
                 return await OnGetAsync(id);
             }
