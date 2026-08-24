@@ -914,10 +914,151 @@ namespace Billiards.Web.Services
             if (advancingEntrants.Select(entrant => entrant.Id).Distinct().Count() != advancingEntrants.Count)
                 throw new InvalidOperationException("Danh sách đấu thủ đi tiếp bị trùng.");
 
-            var generatedMatches = await GenerateKnockoutBracketAsync(knockoutStage, advancingEntrants);
+            // The knockout generator pairs the first seed with the last, the second with
+            // the second-to-last, and so on.  For the 3-group templates, arrange the
+            // qualifiers into those slots after applying the no-immediate-rematch rule.
+            // The existing 2- and 4-group templates already have explicit cross-group
+            // pairings, so their established bracket layout is retained.
+            var bracketEntrants = groups.Count == 3 && usedTemplate
+                ? BuildThreeGroupBracketOrder(advancingEntrants, allRankings)
+                : advancingEntrants;
+
+            var generatedMatches = await GenerateKnockoutBracketAsync(knockoutStage, bracketEntrants);
             _context.Matches.AddRange(generatedMatches);
             await _context.SaveChangesAsync();
             return generatedMatches;
+        }
+
+        private static List<TournamentEntrant> BuildThreeGroupBracketOrder(
+            IReadOnlyList<TournamentEntrant> entrants,
+            IReadOnlyList<(StandingEntry Standing, int GroupIndex, int RankInGroup)> rankings)
+        {
+            var seeds = entrants.Select(entrant =>
+            {
+                var ranking = rankings.Single(item => item.Standing.Entrant.Id == entrant.Id);
+                return new GroupBracketSeed(entrant, ranking.Standing, ranking.GroupIndex, ranking.RankInGroup);
+            }).ToList();
+
+            if (seeds.Count == 4)
+            {
+                // Three group winners and one best runner-up.  The runner-up meets the
+                // lowest-ranked eligible group winner; this avoids a repeat of the group
+                // stage without changing who qualified.
+                var runnerUp = seeds.Single(seed => seed.RankInGroup == 2);
+                var winners = seeds.Where(seed => seed.RankInGroup == 1).ToList();
+                var opponent = winners
+                    .Where(seed => seed.GroupIndex != runnerUp.GroupIndex)
+                    .OrderBy(seed => seed, GroupBracketSeedWeakestFirstComparer.Instance)
+                    .FirstOrDefault();
+
+                if (opponent != null)
+                {
+                    var remainingWinners = winners.Where(seed => seed != opponent).ToList();
+                    return ToBracketOrder([
+                        (opponent, runnerUp),
+                        (remainingWinners[0], remainingWinners[1])
+                    ]);
+                }
+            }
+
+            // For the eight-player 3-group template, use the highest available seed
+            // against the lowest eligible seed. Backtracking ensures that all first-round
+            // matches are cross-group whenever a complete cross-group draw exists.
+            var crossGroupPairs = FindPairs(seeds, requireDifferentGroups: true);
+            var pairs = crossGroupPairs ?? FindPairs(seeds, requireDifferentGroups: false);
+            return pairs is null
+                ? entrants.ToList()
+                : ToBracketOrder(pairs);
+        }
+
+        private static List<(GroupBracketSeed Player1, GroupBracketSeed Player2)>? FindPairs(
+            IReadOnlyList<GroupBracketSeed> seeds,
+            bool requireDifferentGroups)
+        {
+            var ordered = seeds.OrderBy(seed => seed, GroupBracketSeedStrongestFirstComparer.Instance).ToList();
+            return FindPairsCore(ordered, requireDifferentGroups);
+        }
+
+        private static List<(GroupBracketSeed Player1, GroupBracketSeed Player2)>? FindPairsCore(
+            IReadOnlyList<GroupBracketSeed> remaining,
+            bool requireDifferentGroups)
+        {
+            if (remaining.Count == 0)
+            {
+                return new List<(GroupBracketSeed Player1, GroupBracketSeed Player2)>();
+            }
+
+            var player1 = remaining[0];
+            var candidates = remaining
+                .Skip(1)
+                .Where(candidate => !requireDifferentGroups || candidate.GroupIndex != player1.GroupIndex)
+                .OrderBy(candidate => candidate, GroupBracketSeedWeakestFirstComparer.Instance);
+
+            foreach (var player2 in candidates)
+            {
+                var next = remaining.Where(seed => seed != player1 && seed != player2).ToList();
+                var followingPairs = FindPairsCore(next, requireDifferentGroups);
+                if (followingPairs is null)
+                {
+                    continue;
+                }
+
+                followingPairs.Insert(0, (player1, player2));
+                return followingPairs;
+            }
+
+            return null;
+        }
+
+        private static List<TournamentEntrant> ToBracketOrder(
+            IReadOnlyList<(GroupBracketSeed Player1, GroupBracketSeed Player2)> pairs)
+        {
+            var slots = new TournamentEntrant[pairs.Count * 2];
+            for (var matchIndex = 0; matchIndex < pairs.Count; matchIndex++)
+            {
+                slots[matchIndex] = pairs[matchIndex].Player1.Entrant;
+                slots[slots.Length - 1 - matchIndex] = pairs[matchIndex].Player2.Entrant;
+            }
+
+            return slots.ToList();
+        }
+
+        private sealed record GroupBracketSeed(
+            TournamentEntrant Entrant,
+            StandingEntry Standing,
+            int GroupIndex,
+            int RankInGroup);
+
+        private sealed class GroupBracketSeedStrongestFirstComparer : IComparer<GroupBracketSeed>
+        {
+            public static readonly GroupBracketSeedStrongestFirstComparer Instance = new();
+
+            public int Compare(GroupBracketSeed? left, GroupBracketSeed? right)
+            {
+                if (ReferenceEquals(left, right)) return 0;
+                if (left is null) return 1;
+                if (right is null) return -1;
+
+                var comparison = left.RankInGroup.CompareTo(right.RankInGroup);
+                if (comparison != 0) return comparison;
+                comparison = right.Standing.Points.CompareTo(left.Standing.Points);
+                if (comparison != 0) return comparison;
+                comparison = right.Standing.Difference.CompareTo(left.Standing.Difference);
+                if (comparison != 0) return comparison;
+                comparison = right.Standing.GamesWon.CompareTo(left.Standing.GamesWon);
+                if (comparison != 0) return comparison;
+                comparison = left.GroupIndex.CompareTo(right.GroupIndex);
+                if (comparison != 0) return comparison;
+                return left.Entrant.Id.CompareTo(right.Entrant.Id);
+            }
+        }
+
+        private sealed class GroupBracketSeedWeakestFirstComparer : IComparer<GroupBracketSeed>
+        {
+            public static readonly GroupBracketSeedWeakestFirstComparer Instance = new();
+
+            public int Compare(GroupBracketSeed? left, GroupBracketSeed? right) =>
+                GroupBracketSeedStrongestFirstComparer.Instance.Compare(right, left);
         }
 
         public async Task<List<TournamentEntrant>> PairRandomDoublesAsync(int tournamentId)

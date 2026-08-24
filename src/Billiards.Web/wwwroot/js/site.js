@@ -74,6 +74,18 @@ document.addEventListener('alpine:init', () => {
             }
         }
     }));
+
+    Alpine.data('advanceBracketModal', () => ({
+        open: false,
+        handleOpenModal(event) {
+            if (event.detail === 'advanceModal') {
+                this.open = true;
+            }
+        },
+        close() {
+            this.open = false;
+        }
+    }));
 });
 
 const activeTabClasses = [

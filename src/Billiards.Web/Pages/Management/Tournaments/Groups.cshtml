@@ -29,7 +29,9 @@
                     <i class="bi bi-calendar"></i> 2. Tạo lịch đấu vòng tròn
                 </button>
             </form>
-            @if (Model.NextStage != null && Model.NextStage.Type == Billiards.Web.Domain.Enums.StageType.SingleElimination)
+            @if (Model.Groups.Count is >= 2 and <= 4 && Model.NextStage != null &&
+                 (Model.NextStage.Type == Billiards.Web.Domain.Enums.StageType.SingleElimination ||
+                  Model.NextStage.Type == Billiards.Web.Domain.Enums.StageType.DoubleElimination))
             {
                 <button type="button" @(!Model.Groups.Any() ? "disabled" : "") class="inline-flex justify-center items-center gap-2 bg-primary text-white dark:text-gray-900 py-2 px-4 rounded-xl font-bold transition-colors shadow-sm @(!Model.Groups.Any() ? "opacity-50 cursor-not-allowed" : "hover:bg-primary")" @@click="@(Model.Groups.Any() ? "$dispatch('open-modal', 'advanceModal')" : "")">
                     <i class="bi bi-diagram-3"></i> 3. Đẩy lên nhánh Bracket
@@ -145,11 +147,13 @@
 }
 
 <!-- Advance Format Modal using Alpine.js -->
-@if (Model.NextStage != null && Model.NextStage.Type == Billiards.Web.Domain.Enums.StageType.SingleElimination)
+@if (Model.Groups.Count is >= 2 and <= 4 && Model.NextStage != null &&
+     (Model.NextStage.Type == Billiards.Web.Domain.Enums.StageType.SingleElimination ||
+      Model.NextStage.Type == Billiards.Web.Domain.Enums.StageType.DoubleElimination))
 {
-    <div x-data="{ open: false }" 
-         @@open-modal.window="if ($event.detail === 'advanceModal') open = true"
-         @@keydown.escape.window="open = false"
+    <div x-data="advanceBracketModal"
+         @@open-modal.window="handleOpenModal"
+         @@keydown.escape.window="close"
          class="relative z-[100]" 
          aria-labelledby="modal-title" 
          role="dialog" 
@@ -165,7 +169,7 @@
              x-transition:leave-start="opacity-100" 
              x-transition:leave-end="opacity-0" 
              class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" 
-             @@click="open = false"></div>
+             @@click="close"></div>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
             <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
@@ -181,7 +185,7 @@
                     
                     <div class="bg-primary px-4 py-4 sm:px-6 flex justify-between items-center">
                         <h3 class="text-lg font-bold leading-6 text-white" id="modal-title">Chọn Luật Lên Nhánh</h3>
-                        <button type="button" @@click="open = false" class="text-primary hover:text-white transition-colors">
+                        <button type="button" @@click="close" class="text-primary hover:text-white transition-colors">
                             <i class="bi bi-x-lg"></i>
                         </button>
                     </div>
@@ -197,8 +201,8 @@
                                     
                                     <div class="space-y-2">
                                         <label class="block font-bold text-gray-700 dark:text-gray-300">Option ghép cặp (Cross-Matching):</label>
-                                        <select name="advanceFormat" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-slate-900 text-gray-900 dark:text-white shadow-sm focus:border-primary focus:ring focus:ring-primary py-2.5 px-3 transition-colors">
-                                            <option value="">--- Chọn luật hoặc dùng Mặc định ---</option>
+                                        <select name="advanceFormat" required class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-slate-900 text-gray-900 dark:text-white shadow-sm focus:border-primary focus:ring focus:ring-primary py-2.5 px-3 transition-colors">
+                                            <option value="" selected disabled>--- Chọn luật đi tiếp ---</option>
                                             @if (Model.Groups.Count == 3)
                                             {
                                                 <option value="3G-4">Lấy 4 người (Bán kết) - 3 Nhất + 1 Nhì Xuất sắc</option>
@@ -215,7 +219,7 @@
                                                 <option value="4G-8">Lấy 8 người (Tứ kết) - Top 2 mỗi bảng đấu chéo</option>
                                             }
                                         </select>
-                                        <p class="text-xs text-gray-500 mt-2 italic">Nếu không chọn, hệ thống sẽ sử dụng luật bốc tự động ngẫu nhiên.</p>
+                                        <p class="text-xs text-gray-500 mt-2 italic">Hệ thống giữ nguyên suất đi tiếp đã chọn và tránh tái đấu cùng bảng ở vòng đầu khi có thể.</p>
                                     </div>
                                 </div>
                             </div>
@@ -226,7 +230,7 @@
                         <button type="submit" class="inline-flex w-full justify-center rounded-xl bg-primary px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-primary sm:ml-3 sm:w-auto" data-confirm-message="Sẽ chốt điểm số vòng bảng và chuyển các VĐV qua nhánh loại trực tiếp. Tiếp tục?" data-confirm-danger="true">
                             Xác nhận Đẩy Bracket
                         </button>
-                        <button type="button" @@click="open = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white dark:bg-slate-700 px-3 py-2 text-sm font-bold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-slate-600 sm:mt-0 sm:w-auto transition-colors">
+                        <button type="button" @@click="close" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white dark:bg-slate-700 px-3 py-2 text-sm font-bold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-slate-600 sm:mt-0 sm:w-auto transition-colors">
                             Hủy
                         </button>
                     </div>

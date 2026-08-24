@@ -172,6 +172,49 @@ namespace Billiards.Tests.Services
         }
 
         [Fact]
+        public async Task GenerateGroupToBracket_ThreeGroupsFourQualifiers_AvoidsGroupStageRematch()
+        {
+            using var context = GetMemoryContext();
+            var scenario = await SeedThreeGroupsAsync(context);
+            var service = new TournamentDrawService(context, new MatchRulesSnapshotService(context), new StandingsService());
+
+            var bracket = await service.GenerateGroupToBracketAsync(
+                scenario.GroupStage.Id,
+                scenario.KnockoutStage.Id,
+                advancePerGroup: 2,
+                advanceFormat: "3G-4");
+
+            var openingMatches = bracket.Where(match => match.BracketNode != null && match.BracketNode.StartsWith("R1")).ToList();
+            Assert.Equal(2, openingMatches.Count);
+            Assert.All(openingMatches, match =>
+                Assert.NotEqual(scenario.GroupByEntrant[match.Player1Id!.Value], scenario.GroupByEntrant[match.Player2Id!.Value]));
+
+            // The best runner-up is 2A. It must not immediately replay 1A.
+            Assert.DoesNotContain(openingMatches, match =>
+                (match.Player1Id == 1 && match.Player2Id == 2) ||
+                (match.Player1Id == 2 && match.Player2Id == 1));
+        }
+
+        [Fact]
+        public async Task GenerateGroupToBracket_ThreeGroupsEightQualifiers_AvoidsAllGroupStageRematches()
+        {
+            using var context = GetMemoryContext();
+            var scenario = await SeedThreeGroupsAsync(context);
+            var service = new TournamentDrawService(context, new MatchRulesSnapshotService(context), new StandingsService());
+
+            var bracket = await service.GenerateGroupToBracketAsync(
+                scenario.GroupStage.Id,
+                scenario.KnockoutStage.Id,
+                advancePerGroup: 3,
+                advanceFormat: "3G-8");
+
+            var openingMatches = bracket.Where(match => match.BracketNode != null && match.BracketNode.StartsWith("R1")).ToList();
+            Assert.Equal(4, openingMatches.Count);
+            Assert.All(openingMatches, match =>
+                Assert.NotEqual(scenario.GroupByEntrant[match.Player1Id!.Value], scenario.GroupByEntrant[match.Player2Id!.Value]));
+        }
+
+        [Fact]
         public async Task GenerateGroupToBracket_UsesConfiguredPointsIncludingDraws()
         {
             using var context = GetMemoryContext();
@@ -231,6 +274,84 @@ namespace Billiards.Tests.Services
                 Player2Id = player2Id,
                 Player1Score = player1Score,
                 Player2Score = player2Score,
+                WinnerId = winnerId,
+                Status = MatchStatus.Confirmed
+            };
+        }
+
+        private static async System.Threading.Tasks.Task<(TournamentStage GroupStage, TournamentStage KnockoutStage, Dictionary<int, int> GroupByEntrant)> SeedThreeGroupsAsync(AppDbContext context)
+        {
+            var tournament = new Tournament { Id = 1, Name = "Three groups", Slug = "three-groups" };
+            var groupStage = new TournamentStage
+            {
+                Id = 1,
+                TournamentId = tournament.Id,
+                Tournament = tournament,
+                Name = "Groups",
+                Type = StageType.RoundRobin,
+                Race = 5
+            };
+            var knockoutStage = new TournamentStage
+            {
+                Id = 2,
+                TournamentId = tournament.Id,
+                Tournament = tournament,
+                Name = "Knockout",
+                Type = StageType.SingleElimination,
+                Race = 5
+            };
+            var entrants = Enumerable.Range(1, 9)
+                .Select(id => new TournamentEntrant { Id = id, TournamentId = tournament.Id, Tournament = tournament })
+                .ToList();
+            var groups = Enumerable.Range(0, 3)
+                .Select(index => new TournamentGroup
+                {
+                    Id = index + 1,
+                    StageId = groupStage.Id,
+                    Stage = groupStage,
+                    Name = ((char)('A' + index)).ToString()
+                })
+                .ToList();
+
+            var groupByEntrant = new Dictionary<int, int>();
+            for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
+            {
+                foreach (var entrant in entrants.Skip(groupIndex * 3).Take(3))
+                {
+                    groups[groupIndex].Members.Add(new GroupMember { EntrantId = entrant.Id, Entrant = entrant });
+                    groupByEntrant[entrant.Id] = groups[groupIndex].Id;
+                }
+            }
+
+            context.AddRange(tournament, groupStage, knockoutStage);
+            context.TournamentEntrants.AddRange(entrants);
+            context.TournamentGroups.AddRange(groups);
+
+            foreach (var group in groups)
+            {
+                var player1 = group.Members.ElementAt(0).EntrantId;
+                var player2 = group.Members.ElementAt(1).EntrantId;
+                var player3 = group.Members.ElementAt(2).EntrantId;
+                context.Matches.AddRange(
+                    FinalGroupMatch(group.Id, player1, player2),
+                    FinalGroupMatch(group.Id, player1, player3),
+                    FinalGroupMatch(group.Id, player2, player3));
+            }
+
+            await context.SaveChangesAsync();
+            return (groupStage, knockoutStage, groupByEntrant);
+
+            Match FinalGroupMatch(int groupId, int winnerId, int loserId) => new()
+            {
+                TournamentId = tournament.Id,
+                Tournament = tournament,
+                StageId = groupStage.Id,
+                Stage = groupStage,
+                GroupId = groupId,
+                Player1Id = winnerId,
+                Player2Id = loserId,
+                Player1Score = 5,
+                Player2Score = 0,
                 WinnerId = winnerId,
                 Status = MatchStatus.Confirmed
             };

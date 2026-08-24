@@ -219,6 +219,12 @@ namespace Billiards.Web.Pages.Management.Tournaments
                 .SingleOrDefaultAsync(item => item.Id == stageId && item.TournamentId == id);
             if (stage == null) return NotFound();
 
+            var groupCount = await _context.TournamentGroups.CountAsync(group => group.StageId == stageId);
+            if (!advanceFormat.StartsWith($"{groupCount}G-", StringComparison.Ordinal))
+            {
+                return BadRequest("Mẫu đi tiếp được chọn không khớp với số bảng hiện tại.");
+            }
+
             var knockoutStage = await _context.TournamentStages.SingleOrDefaultAsync(item =>
                 item.Id == knockoutStageId && item.TournamentId == id);
             if (knockoutStage is null ||
