@@ -1,154 +1,137 @@
-@page "/Athletes/{id:guid}"
+@page "/athletes/{id:guid}"
 @model Billiards.Web.Pages.Public.Athletes.DetailsModel
 @{
-    ViewData["Title"] = $"Hồ sơ {Model?.Athlete?.DisplayName}";
+    ViewData["Title"] = $"Hồ sơ {Model.Athlete.DisplayName}";
+    var stats = Model.Stats!;
 }
 
 <div class="mb-6">
-    <a href="/Rankings" class="inline-flex items-center text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-[var(--color-primary)] dark:hover:text-[var(--color-tertiary)] transition-colors">
+    <a href="/rankings" class="inline-flex items-center text-sm font-bold text-gray-500 hover:text-[var(--color-primary)] dark:text-gray-400">
         <i class="bi bi-arrow-left mr-2"></i> Quay lại Bảng xếp hạng
     </a>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-    <!-- Cột Thông tin -->
-    <div class="lg:col-span-1">
-        <div class="tactile-card rounded-xl p-8 flex flex-col items-center justify-center text-center shadow-sm relative overflow-hidden">
-            <div class="w-24 h-24 bg-gray-100 dark:bg-slate-700 rounded-full flex items-center justify-center mb-4 text-[var(--color-primary)] dark:text-[var(--color-tertiary)] shadow-inner">
-                <i class="bi bi-person-fill text-5xl"></i>
-            </div>
-            
-            <h2 class="text-2xl font-extrabold text-gray-900 dark:text-white mb-6">@Model?.Athlete?.DisplayName</h2>
-            
-            <div class="mb-8 w-full">
-                <div class="inline-flex flex-col items-center justify-center bg-primary text-white dark:text-gray-900 rounded-lg p-4 w-full shadow-md shadow-green-500/30">
-                    <span class="text-sm font-bold uppercase tracking-wider opacity-80 mb-1">Rating</span>
-                    <span class="text-4xl font-black">@Model.Athlete.GlobalRating</span>
-                </div>
-            </div>
-            
-            <div class="grid grid-cols-2 gap-4 w-full mb-6">
-                <div class="bg-gray-50 dark:bg-slate-800/80 rounded-lg p-4">
-                    <div class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1">Hạng (Rank)</div>
-                    <div class="text-2xl font-extrabold text-gray-900 dark:text-white">#@Model.Rank</div>
-                </div>
-                <div class="bg-gray-50 dark:bg-slate-800/80 rounded-lg p-4">
-                    <div class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1">Tổng trận</div>
-                    <div class="text-2xl font-extrabold text-gray-900 dark:text-white">@Model.TotalMatches</div>
-                </div>
-            </div>
-            
-            <div class="grid grid-cols-2 gap-4 w-full">
-                <div class="bg-primary/10 dark:bg-primary rounded-lg p-4 border border-primary dark:border-primary/50">
-                    <div class="text-xs font-bold text-primary dark:text-white uppercase mb-1">Thắng</div>
-                    <div class="text-2xl font-extrabold text-primary dark:text-white">@Model.TotalWins</div>
-                </div>
-                <div class="bg-error/10 dark:bg-error rounded-lg p-4 border border-error dark:border-error">
-                    <div class="text-xs font-bold text-error dark:text-red-400 uppercase mb-1">Thua</div>
-                    <div class="text-2xl font-extrabold text-error dark:text-red-400">@Model.TotalLosses</div>
-                </div>
-            </div>
+<header class="tactile-card mb-6 flex flex-col items-center justify-between gap-5 rounded-xl p-6 shadow-sm sm:flex-row">
+    <div class="flex items-center gap-4">
+        <div class="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
+            <i class="bi bi-person-fill text-4xl"></i>
+        </div>
+        <div>
+            <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">@Model.Athlete.DisplayName</h1>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Hồ sơ thi đấu và lịch sử rating</p>
         </div>
     </div>
-
-    <!-- Cột Lịch sử -->
-    <div class="lg:col-span-2" x-data="{ tab: 'matches' }">
-        <div class="flex gap-2 mb-6 border-b border-gray-200 dark:border-gray-700">
-            <button @@click="tab = 'matches'" :class="{ 'border-b-2 border-[var(--color-primary)] text-[var(--color-primary)] dark:text-[var(--color-tertiary)]': tab === 'matches', 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300': tab !== 'matches' }" class="px-6 py-3 font-bold text-sm transition-colors focus:outline-none">
-                20 trận gần nhất
-            </button>
-            <button @@click="tab = 'tournaments'" :class="{ 'border-b-2 border-[var(--color-primary)] text-[var(--color-primary)] dark:text-[var(--color-tertiary)]': tab === 'tournaments', 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300': tab !== 'tournaments' }" class="px-6 py-3 font-bold text-sm transition-colors focus:outline-none">
-                Giải đấu tham gia
-            </button>
+    <div class="flex gap-3">
+        <div class="rounded-xl bg-[var(--color-primary)] px-5 py-3 text-center text-white shadow-md">
+            <div class="text-xs font-bold uppercase opacity-80">Rating</div>
+            <div class="text-2xl font-black">@Model.Athlete.GlobalRating</div>
         </div>
-        
-        <div class="tactile-card rounded-lg overflow-hidden shadow-sm">
-            
-            <!-- Matches Tab -->
-            <div x-show="tab === 'matches'" x-transition.opacity class="p-0">
-                @if (!Model.RecentMatches.Any())
-                {
-                    <div class="text-center py-12 px-4 text-gray-500 dark:text-gray-400 font-medium">
-                        <i class="bi bi-calendar-x text-4xl mb-3 block opacity-50"></i>
-                        Chưa có trận đấu chính thức nào.
-                    </div>
-                }
-                else
-                {
-                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
-                        @foreach (var m in Model.RecentMatches)
-                        {
-                            var isP1 = m.Player1?.AthleteId == Model.Athlete.Id;
-                            var myScore = isP1 ? (m.Player1Score + (m.Player1Handicap ?? 0)) : (m.Player2Score + (m.Player2Handicap ?? 0));
-                            var opScore = isP1 ? (m.Player2Score + (m.Player2Handicap ?? 0)) : (m.Player1Score + (m.Player1Handicap ?? 0));
-                            var opName = isP1 ? m.Player2?.Athlete?.DisplayName : m.Player1?.Athlete?.DisplayName;
-                            
-                            var isWin = false;
-                            if (m.WinnerId.HasValue)
-                            {
-                                var myEntrantId = isP1 ? m.Player1Id : m.Player2Id;
-                                isWin = m.WinnerId.Value == myEntrantId;
-                            }
-
-                            <div class="p-4 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors flex justify-between items-center group">
-                                <div class="flex items-center gap-3">
-                                    @if (isWin)
-                                    {
-                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary dark:bg-primary/20 dark:text-white text-lg shadow-sm" title="Thắng"><i class="bi bi-check-lg"></i></span>
-                                    }
-                                    else
-                                    {
-                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-error/10 text-error dark:bg-error/20 dark:text-red-400 text-lg shadow-sm" title="Thua"><i class="bi bi-x-lg"></i></span>
-                                    }
-                                    <div class="font-bold text-gray-900 dark:text-white">
-                                        <span class="text-gray-500 dark:text-gray-400 font-medium text-sm mr-1">vs</span> @opName
-                                    </div>
-                                </div>
-                                <div class="text-xl font-black tracking-tight">
-                                    <span class="@(isWin ? "text-primary dark:text-white" : "text-gray-400 dark:text-gray-600")">@myScore</span>
-                                    <span class="text-gray-300 dark:text-gray-600 mx-1">-</span>
-                                    <span class="@(!isWin ? "text-primary dark:text-white" : "text-gray-400 dark:text-gray-600")">@opScore</span>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-            </div>
-
-            <!-- Tournaments Tab -->
-            <div x-show="tab === 'tournaments'" style="display: none;" x-transition.opacity class="p-0">
-                @if (!Model.Tournaments.Any())
-                {
-                    <div class="text-center py-12 px-4 text-gray-500 dark:text-gray-400 font-medium">
-                        <i class="bi bi-trophy text-4xl mb-3 block opacity-50"></i>
-                        Chưa tham gia giải đấu nào.
-                    </div>
-                }
-                else
-                {
-                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
-                        @foreach (var t in Model.Tournaments)
-                        {
-                            <a href="/Tournaments/@t.Slug" class="flex justify-between items-center p-4 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors group">
-                                <div>
-                                    <div class="font-bold text-gray-900 dark:text-white text-lg group-hover:text-[var(--color-primary)] dark:group-hover:text-[var(--color-tertiary)] transition-colors">@t.Name</div>
-                                    <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-gray-300">@t.GameType</span>
-                                        <span>•</span>
-                                        <i class="bi bi-calendar-event"></i> @(t.ExpectedStartDate?.ToString("dd/MM/yyyy") ?? "N/A")
-                                    </div>
-                                </div>
-                                <div class="text-gray-400 group-hover:text-[var(--color-primary)] dark:group-hover:text-[var(--color-tertiary)] transition-colors">
-                                    <i class="bi bi-chevron-right text-xl"></i>
-                                </div>
-                            </a>
-                        }
-                    </div>
-                }
-            </div>
-
+        <div class="rounded-xl bg-blue-600 px-5 py-3 text-center text-white shadow-md">
+            <div class="text-xs font-bold uppercase opacity-80">Hạng</div>
+            <div class="text-2xl font-black">#@Model.Rank</div>
         </div>
     </div>
-</div>
+</header>
 
+<section class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="tactile-card rounded-xl p-5"><div class="text-sm font-bold text-gray-500">Tổng trận</div><div class="mt-1 text-3xl font-black">@stats.TotalMatches</div></div>
+    <div class="tactile-card rounded-xl p-5"><div class="text-sm font-bold text-green-600">Thắng</div><div class="mt-1 text-3xl font-black text-green-600">@stats.TotalWins</div></div>
+    <div class="tactile-card rounded-xl p-5"><div class="text-sm font-bold text-error">Thua</div><div class="mt-1 text-3xl font-black text-error">@stats.TotalLosses</div></div>
+    <div class="tactile-card rounded-xl p-5"><div class="text-sm font-bold text-blue-600">Win rate</div><div class="mt-1 text-3xl font-black text-blue-600">@stats.WinRatePct.ToString("0.#")%</div></div>
+</section>
 
+@if (stats.TotalMatches > 0)
+{
+    <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="tactile-card rounded-xl p-5"><span class="text-sm text-gray-500">Avg racks thắng</span><strong class="float-right text-xl">@stats.AvgActualRacksWon.ToString("0.##")</strong></div>
+        <div class="tactile-card rounded-xl p-5"><span class="text-sm text-gray-500">Avg racks thua</span><strong class="float-right text-xl">@stats.AvgActualRacksLost.ToString("0.##")</strong></div>
+        <div class="tactile-card rounded-xl p-5"><span class="text-sm text-gray-500">Walkover</span><strong class="float-right text-xl">@stats.TotalWalkovers</strong></div>
+    </section>
+}
+
+@if (stats.RatingHistory.Count >= 2)
+{
+    <section class="tactile-card mb-6 rounded-xl p-6 shadow-sm">
+        <h2 class="mb-4 text-xl font-bold text-gray-900 dark:text-white"><i class="bi bi-graph-up me-2"></i>Lịch sử rating</h2>
+        <div class="h-72"><canvas id="ratingChart"></canvas></div>
+    </section>
+}
+
+@if (stats.HeadToHead.Count > 0)
+{
+    <section class="tactile-card mb-6 overflow-hidden rounded-xl shadow-sm">
+        <h2 class="border-b border-gray-200 px-6 py-4 text-xl font-bold dark:border-gray-700">Đối đầu</h2>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-gray-100/80 text-sm text-gray-500 dark:bg-slate-800/80"><tr><th class="px-6 py-3">Đối thủ</th><th class="px-6 py-3">Thắng</th><th class="px-6 py-3">Thua</th><th class="px-6 py-3">Tổng</th></tr></thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    @foreach (var entry in stats.HeadToHead)
+                    {
+                        <tr><td class="px-6 py-3"><a href="/athletes/@entry.OpponentAthleteId" class="font-bold text-blue-600 hover:underline">@entry.OpponentName</a></td><td class="px-6 py-3 text-green-600">@entry.WinsVs</td><td class="px-6 py-3 text-error">@entry.LossesVs</td><td class="px-6 py-3">@(entry.WinsVs + entry.LossesVs)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+<section class="tactile-card mb-6 overflow-hidden rounded-xl shadow-sm">
+    <h2 class="border-b border-gray-200 px-6 py-4 text-xl font-bold dark:border-gray-700">Lịch sử giải đấu</h2>
+    @if (stats.TournamentResults.Count == 0)
+    {
+        <p class="p-8 text-center text-gray-500">Chưa tham gia giải đấu nào.</p>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-gray-100/80 text-sm text-gray-500 dark:bg-slate-800/80"><tr><th class="px-6 py-3">Giải đấu</th><th class="px-6 py-3">Xếp hạng</th><th class="px-6 py-3">Số VĐV/đội</th></tr></thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    @foreach (var result in stats.TournamentResults)
+                    {
+                        <tr><td class="px-6 py-3 font-bold">@result.TournamentName</td><td class="px-6 py-3">@(result.Placing?.ToString() ?? "—")</td><td class="px-6 py-3">@result.EntrantCount</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="tactile-card overflow-hidden rounded-xl shadow-sm">
+    <h2 class="border-b border-gray-200 px-6 py-4 text-xl font-bold dark:border-gray-700">20 trận rating gần nhất</h2>
+    @if (stats.RatingHistory.Count == 0)
+    {
+        <p class="p-8 text-center text-gray-500">Chưa có trận đấu tính rating.</p>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-gray-100/80 text-sm text-gray-500 dark:bg-slate-800/80"><tr><th class="px-6 py-3">Trận</th><th class="px-6 py-3">Ngày</th><th class="px-6 py-3">Rating trước</th><th class="px-6 py-3">Thay đổi</th><th class="px-6 py-3">Rating sau</th></tr></thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    @foreach (var point in stats.RatingHistory.Reverse())
+                    {
+                        <tr><td class="px-6 py-3">#@point.MatchId</td><td class="px-6 py-3">@point.MatchDate.ToLocalTime().ToString("dd/MM/yyyy")</td><td class="px-6 py-3">@point.RatingBefore</td><td class="px-6 py-3 font-bold @(point.Delta >= 0 ? "text-green-600" : "text-error")">@(point.Delta >= 0 ? "+" : "")@point.Delta</td><td class="px-6 py-3 font-bold">@point.RatingAfter</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    @if (Model.Stats?.RatingHistory.Count >= 2)
+    {
+        <script src="~/lib/vendor/chartjs/chart.umd.min.js"></script>
+        <script nonce="@ViewContext.HttpContext.GetCspNonce()">
+            const ctx = document.getElementById('ratingChart').getContext('2d');
+            const labels = @Json.Serialize(Model.Stats.RatingHistory.Select(point => point.MatchDate.ToString("dd/MM/yy")));
+            const data = @Json.Serialize(Model.Stats.RatingHistory.Select(point => point.RatingAfter));
+            new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets: [{ label: 'Rating', data, borderColor: 'rgb(99,102,241)', backgroundColor: 'rgba(99,102,241,.12)', tension: 0.3, fill: true }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        </script>
+    }
+}

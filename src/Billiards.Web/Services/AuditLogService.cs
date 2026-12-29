@@ -17,7 +17,7 @@ namespace Billiards.Web.Services
             _httpContextAccessor = httpContextAccessor;
         }
 
-        public async Task LogAsync(string action, string entityName, string entityId, string details, string username = null)
+        public async Task LogAsync(string action, string entityName, string entityId, string details, string? username = null)
         {
             var user = username ?? _httpContextAccessor.HttpContext?.User?.Identity?.Name ?? "System";
             var ipAddress = _httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "Unknown";

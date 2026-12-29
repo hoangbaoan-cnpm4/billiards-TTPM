@@ -5,7 +5,7 @@
 }
 
 <div class="mb-6">
-    <a href="/management/accounts" class="inline-flex items-center text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-[var(--color-primary)] dark:hover:text-[var(--color-tertiary)] transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+    <a href="/management/accounts" class="inline-flex items-center text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-[var(--color-primary)] dark:hover:text-[var(--color-tertiary)] transition-colors" data-history-back>
         <i class="bi bi-arrow-left mr-2"></i> Trở về danh sách
     </a>
 </div>
@@ -27,9 +27,19 @@
                     </div>
 
                     <div class="space-y-2">
-                        <label asp-for="Input.Password" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Mật khẩu (Tối thiểu 6 ký tự)</label>
+                        <label asp-for="Input.Password" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Mật khẩu (Tối thiểu 12 ký tự)</label>
                         <input asp-for="Input.Password" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-900/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" autocomplete="new-password" />
                         <span asp-validation-for="Input.Password" class="text-xs font-medium text-error"></span>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label asp-for="Input.Role" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Vai trò</label>
+                        <select asp-for="Input.Role" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-900/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3">
+                            <option value="Admin">Admin</option>
+                            <option value="Referee">Referee</option>
+                            <option value="Viewer">Viewer</option>
+                        </select>
+                        <span asp-validation-for="Input.Role" class="text-xs font-medium text-error"></span>
                     </div>
 
                     <div class="space-y-2">

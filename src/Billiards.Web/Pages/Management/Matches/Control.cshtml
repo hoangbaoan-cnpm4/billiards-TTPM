@@ -3,6 +3,12 @@
 @model Billiards.Web.Pages.Management.Matches.ControlModel
 @{
     ViewData["Title"] = "Điều khiển trận đấu";
+    string EntrantName(Billiards.Web.Domain.Entities.TournamentEntrant? entrant) =>
+        entrant is null
+            ? "Chưa xác định"
+            : !string.IsNullOrWhiteSpace(entrant.TeamName)
+                ? entrant.TeamName
+                : string.Join(" / ", entrant.Members.Select(member => member.Athlete.DisplayName));
 }
 
 <div class="flex flex-col md:flex-row justify-between items-start md:items-center pb-4 mb-6 border-b border-gray-200 dark:border-gray-700">
@@ -12,7 +18,7 @@
         <div class="mt-3 flex items-center gap-3">
             <label class="text-sm font-bold text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-slate-800 py-1.5 px-3 rounded-lg"><i class="bi bi-display mr-1"></i> Bàn số</label>
             <input type="text" id="tableNameInput" value="@Model.Match.TableName" class="w-32 rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white shadow-sm focus:border-primary focus:ring focus:ring-primary/20 text-sm px-3 py-1.5 font-bold transition-colors" placeholder="Vd: TV1" />
-            <button type="button" onclick="updateTableName()" class="px-4 py-1.5 bg-[var(--color-primary)] text-white dark:text-gray-900 rounded-lg text-sm font-bold hover:bg-opacity-90 transition-colors shadow-sm"><i class="bi bi-save mr-1"></i> Lưu</button>
+            <button type="button" data-match-action="table-name" class="px-4 py-1.5 bg-[var(--color-primary)] text-white dark:text-gray-900 rounded-lg text-sm font-bold hover:bg-opacity-90 transition-colors shadow-sm"><i class="bi bi-save mr-1"></i> Lưu</button>
         </div>
     </div>
     @if(Request.Query["src"] == "admin" && User.Identity?.IsAuthenticated == true)
@@ -42,42 +48,47 @@
     <div class="tactile-card rounded-xl p-8 flex flex-col items-center justify-center text-center shadow-sm relative overflow-hidden">
         <div class="absolute top-4 left-4 bg-slate-800 text-slate-300 text-xs font-bold px-3 py-1.5 rounded-full">Hạng @(Model.Match.Player1?.FinalTier?.ToString() ?? "-")</div>
         
-        <h3 class="text-2xl font-extrabold mt-6 mb-6 @(Model.Match.WinnerId == Model.Match.Player1Id ? "text-primary dark:text-white" : "text-gray-900 dark:text-white")">
-            @(Model.Match.Player1?.Athlete?.DisplayName ?? "Chưa xác định")
+        <h3 id="p1Name" class="text-2xl font-extrabold mt-6 mb-6 @(Model.Match.WinnerId == Model.Match.Player1Id ? "text-primary dark:text-white" : "text-gray-900 dark:text-white")">
+            @EntrantName(Model.Match.Player1)
         </h3>
         
         <div class="text-[8rem] font-black leading-none mb-8 text-[var(--color-primary)] dark:text-[var(--color-tertiary)]" id="p1Score">
             @Model.Match.Player1Score
         </div>
+        <div class="mb-5 text-sm font-bold text-gray-500 dark:text-gray-400">
+            Rack thực tế: <span id="p1Actual">@Model.Match.Player1ActualRacks</span>
+            · Handicap: @Model.Match.Player1HandicapRacks
+        </div>
         
-        @if (Model.Match.Status < MatchStatus.AwaitingConfirmation && Model.Match.Status != MatchStatus.Walkover && Model.Match.Player1Id.HasValue)
+        @if (Model.Match.Status == MatchStatus.InProgress && Model.Match.Player1Id.HasValue)
         {
-            <div class="flex justify-center gap-4 w-full mb-6">
-                <button type="button" class="w-20 h-20 rounded-full bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-300 flex items-center justify-center text-4xl font-bold shadow-sm hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors active:scale-95" onclick="updateScore(-1, 0)" aria-label="Trừ 1 điểm cho VĐV 1">-</button>
-                <button type="button" class="w-20 h-20 rounded-full bg-[var(--color-primary)] text-white dark:text-gray-900 flex items-center justify-center text-4xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-colors active:scale-95" onclick="updateScore(1, 0)" aria-label="Cộng 1 điểm cho VĐV 1">+</button>
+            <div class="flex justify-center w-full mb-6">
+                <button type="button" class="py-4 px-7 rounded-full bg-[var(--color-primary)] text-white dark:text-gray-900 flex items-center justify-center gap-2 text-lg font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-colors active:scale-95" data-match-action="record-rack" data-entrant-id="@Model.Match.Player1Id" aria-label="Ghi một rack thắng cho bên 1">
+                    <i class="bi bi-plus-circle-fill"></i> GHI RACK THẮNG
+                </button>
             </div>
             
             <div class="grid grid-cols-2 gap-4 w-full mb-6">
                 <div class="bg-gray-50 dark:bg-slate-800/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col items-center">
                     <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2 whitespace-nowrap">Break & Run</span>
                     <div class="flex items-center gap-3">
-                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors" onclick="updateStats(-1, 0, 0, 0)" aria-label="Giảm Lượt Cơ (BR) cho VĐV 1">-</button>
+                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors" data-match-action="stats" data-stats="-1,0,0,0" aria-label="Giảm Lượt Cơ (BR) cho VĐV 1">-</button>
                         <span class="text-xl font-bold text-gray-900 dark:text-white" id="p1Br">@Model.Match.Player1BreakAndRun</span>
-                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-tertiary text-white flex items-center justify-center text-lg font-bold hover:bg-opacity-90 transition-colors" onclick="updateStats(1, 0, 0, 0)" aria-label="Tăng Lượt Cơ (BR) cho VĐV 1">+</button>
+                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-tertiary text-white flex items-center justify-center text-lg font-bold hover:bg-opacity-90 transition-colors" data-match-action="stats" data-stats="1,0,0,0" aria-label="Tăng Lượt Cơ (BR) cho VĐV 1">+</button>
                     </div>
                 </div>
                 <div class="bg-gray-50 dark:bg-slate-800/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col items-center">
                     <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2">Timeout</span>
                     <div class="flex items-center gap-3">
-                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors" onclick="updateStats(0, 0, -1, 0)" aria-label="Giảm Time Out cho VĐV 1">-</button>
+                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors" data-match-action="stats" data-stats="0,0,-1,0" aria-label="Giảm Time Out cho VĐV 1">-</button>
                         <span class="text-xl font-bold text-gray-900 dark:text-white" id="p1To">@Model.Match.Player1Timeouts</span>
-                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-orange-500 text-white flex items-center justify-center text-lg font-bold hover:bg-opacity-90 transition-colors" onclick="updateStats(0, 0, 1, 0)" aria-label="Tăng Time Out cho VĐV 1">+</button>
+                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-orange-500 text-white flex items-center justify-center text-lg font-bold hover:bg-opacity-90 transition-colors" data-match-action="stats" data-stats="0,0,1,0" aria-label="Tăng Time Out cho VĐV 1">+</button>
                     </div>
                 </div>
             </div>
             
             <form method="post" asp-page-handler="Walkover" asp-route-id="@Model.Match.Id" asp-route-winnerEntrantId="@Model.Match.Player1Id" asp-route-version="@Model.Match.Version" class="w-full">
-                <button type="submit" class="w-full py-2.5 px-4 border-2 border-error text-error hover:bg-error hover:text-white rounded-xl font-bold transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Xử thắng cho VĐV này?', true);">
+                <button type="submit" class="w-full py-2.5 px-4 border-2 border-error text-error hover:bg-error hover:text-white rounded-xl font-bold transition-colors" data-confirm-message="Xử thắng cho VĐV này?" data-confirm-danger="true">
                     Xử Thắng (Walkover)
                     <span class="relative group cursor-help ml-1">
                         <i class="bi bi-info-circle text-current opacity-70"></i>
@@ -94,42 +105,47 @@
     <div class="tactile-card rounded-xl p-8 flex flex-col items-center justify-center text-center shadow-sm relative overflow-hidden">
         <div class="absolute top-4 left-4 bg-slate-800 text-slate-300 text-xs font-bold px-3 py-1.5 rounded-full">Hạng @(Model.Match.Player2?.FinalTier?.ToString() ?? "-")</div>
         
-        <h3 class="text-2xl font-extrabold mt-6 mb-6 @(Model.Match.WinnerId == Model.Match.Player2Id ? "text-primary dark:text-white" : "text-gray-900 dark:text-white")">
-            @(Model.Match.Player2?.Athlete?.DisplayName ?? "Chưa xác định")
+        <h3 id="p2Name" class="text-2xl font-extrabold mt-6 mb-6 @(Model.Match.WinnerId == Model.Match.Player2Id ? "text-primary dark:text-white" : "text-gray-900 dark:text-white")">
+            @EntrantName(Model.Match.Player2)
         </h3>
         
         <div class="text-[8rem] font-black leading-none mb-8 text-[var(--color-secondary)]" id="p2Score">
             @Model.Match.Player2Score
         </div>
+        <div class="mb-5 text-sm font-bold text-gray-500 dark:text-gray-400">
+            Rack thực tế: <span id="p2Actual">@Model.Match.Player2ActualRacks</span>
+            · Handicap: @Model.Match.Player2HandicapRacks
+        </div>
         
-        @if (Model.Match.Status < MatchStatus.AwaitingConfirmation && Model.Match.Status != MatchStatus.Walkover && Model.Match.Player2Id.HasValue)
+        @if (Model.Match.Status == MatchStatus.InProgress && Model.Match.Player2Id.HasValue)
         {
-            <div class="flex justify-center gap-4 w-full mb-6">
-                <button type="button" class="w-20 h-20 rounded-full bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-300 flex items-center justify-center text-4xl font-bold shadow-sm hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors active:scale-95" onclick="updateScore(0, -1)" aria-label="Trừ 1 điểm cho VĐV 2">-</button>
-                <button type="button" class="w-20 h-20 rounded-full bg-[var(--color-secondary)] text-white dark:text-gray-900 flex items-center justify-center text-4xl font-bold shadow-md shadow-[var(--color-secondary)]/30 hover:bg-opacity-90 transition-colors active:scale-95" onclick="updateScore(0, 1)" aria-label="Cộng 1 điểm cho VĐV 2">+</button>
+            <div class="flex justify-center w-full mb-6">
+                <button type="button" class="py-4 px-7 rounded-full bg-[var(--color-secondary)] text-white dark:text-gray-900 flex items-center justify-center gap-2 text-lg font-bold shadow-md shadow-[var(--color-secondary)]/30 hover:bg-opacity-90 transition-colors active:scale-95" data-match-action="record-rack" data-entrant-id="@Model.Match.Player2Id" aria-label="Ghi một rack thắng cho bên 2">
+                    <i class="bi bi-plus-circle-fill"></i> GHI RACK THẮNG
+                </button>
             </div>
             
             <div class="grid grid-cols-2 gap-4 w-full mb-6">
                 <div class="bg-gray-50 dark:bg-slate-800/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col items-center">
                     <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2 whitespace-nowrap">Break & Run</span>
                     <div class="flex items-center gap-3">
-                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors" onclick="updateStats(0, -1, 0, 0)" aria-label="Giảm Lượt Cơ (BR) cho VĐV 2">-</button>
+                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors" data-match-action="stats" data-stats="0,-1,0,0" aria-label="Giảm Lượt Cơ (BR) cho VĐV 2">-</button>
                         <span class="text-xl font-bold text-gray-900 dark:text-white" id="p2Br">@Model.Match.Player2BreakAndRun</span>
-                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-tertiary text-white flex items-center justify-center text-lg font-bold hover:bg-opacity-90 transition-colors" onclick="updateStats(0, 1, 0, 0)" aria-label="Tăng Lượt Cơ (BR) cho VĐV 2">+</button>
+                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-tertiary text-white flex items-center justify-center text-lg font-bold hover:bg-opacity-90 transition-colors" data-match-action="stats" data-stats="0,1,0,0" aria-label="Tăng Lượt Cơ (BR) cho VĐV 2">+</button>
                     </div>
                 </div>
                 <div class="bg-gray-50 dark:bg-slate-800/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col items-center">
                     <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2">Timeout</span>
                     <div class="flex items-center gap-3">
-                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors" onclick="updateStats(0, 0, 0, -1)" aria-label="Giảm Time Out cho VĐV 2">-</button>
+                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors" data-match-action="stats" data-stats="0,0,0,-1" aria-label="Giảm Time Out cho VĐV 2">-</button>
                         <span class="text-xl font-bold text-gray-900 dark:text-white" id="p2To">@Model.Match.Player2Timeouts</span>
-                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-orange-500 text-white flex items-center justify-center text-lg font-bold hover:bg-opacity-90 transition-colors" onclick="updateStats(0, 0, 0, 1)" aria-label="Tăng Time Out cho VĐV 2">+</button>
+                        <button type="button" class="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-orange-500 text-white flex items-center justify-center text-lg font-bold hover:bg-opacity-90 transition-colors" data-match-action="stats" data-stats="0,0,0,1" aria-label="Tăng Time Out cho VĐV 2">+</button>
                     </div>
                 </div>
             </div>
             
             <form method="post" asp-page-handler="Walkover" asp-route-id="@Model.Match.Id" asp-route-winnerEntrantId="@Model.Match.Player2Id" asp-route-version="@Model.Match.Version" class="w-full">
-                <button type="submit" class="w-full py-2.5 px-4 border-2 border-error text-error hover:bg-error hover:text-white rounded-xl font-bold transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Xử thắng cho VĐV này?', true);">
+                <button type="submit" class="w-full py-2.5 px-4 border-2 border-error text-error hover:bg-error hover:text-white rounded-xl font-bold transition-colors" data-confirm-message="Xử thắng cho VĐV này?" data-confirm-danger="true">
                     Xử Thắng (Walkover)
                     <span class="relative group cursor-help ml-1">
                         <i class="bi bi-info-circle text-current opacity-70"></i>
@@ -147,49 +163,80 @@
 <div class="tactile-card rounded-xl p-8 text-center mb-8 shadow-sm">
     <div class="flex justify-center items-center gap-4 mb-6">
         <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-bold bg-slate-800 text-white">Trạng thái: @Model.Match.Status.GetDisplayName()</span>
-        @if(Model.Stage.Race > 0)
+        @if(Model.Match.RaceTo > 0)
         {
-            <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-bold bg-[var(--color-primary)]/10 text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">Đánh đến @Model.Stage.Race</span>
+            <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-bold bg-[var(--color-primary)]/10 text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">
+                Chạm @Model.Match.RaceTo@(Model.Match.WinByTwo ? $", thắng cách 2, trần {Model.Match.MaxRace}" : "")
+            </span>
+        }
+        @if (Model.Match.Status == MatchStatus.InProgress && Model.NextBreakerEntrantId.HasValue)
+        {
+            var nextBreakerName = Model.NextBreakerEntrantId == Model.Match.Player1Id
+                ? EntrantName(Model.Match.Player1)
+                : EntrantName(Model.Match.Player2);
+            <span id="nextBreakerPanel" class="inline-flex items-center px-4 py-2 rounded-full text-sm font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200">
+                <i class="bi bi-circle-fill mr-2 text-[0.55rem]"></i>
+                Phá rack tiếp: <span id="nextBreakerName" class="ml-1">@nextBreakerName</span>
+            </span>
         }
     </div>
 
-    @if (Model.Match.Status < MatchStatus.AwaitingConfirmation && Model.Match.Status != MatchStatus.Walkover)
+    @if (TempData["ErrorMessage"] != null)
     {
-        int race1 = Model.Match.Player1Handicap ?? Model.Stage.Race;
-        int race2 = Model.Match.Player2Handicap ?? Model.Stage.Race;
-        bool raceNotMet = Model.Stage.Race > 0 && Model.Match.Player1Score < race1 && Model.Match.Player2Score < race2;
+        <div class="text-error font-bold mb-4 bg-red-100 p-3 rounded-lg dark:bg-red-900/20">
+            <i class="bi bi-exclamation-triangle-fill mr-1"></i> @TempData["ErrorMessage"]
+        </div>
+    }
 
-        <form method="post" asp-page-handler="EndMatch" asp-route-id="@Model.Match.Id" asp-route-version="@Model.Match.Version" class="mt-4">
-            @if (raceNotMet)
-            {
-                <div class="text-tertiary mb-4 text-sm font-bold flex items-center justify-center gap-2">
-                    <i class="bi bi-exclamation-triangle-fill"></i> Chưa ai đủ điểm chạm.
-                </div>
-                <button type="submit" class="inline-flex justify-center items-center gap-2 bg-error text-white py-4 px-8 rounded-full font-bold shadow-md shadow-red-500/30 hover:bg-error/90 hover:scale-105 transition-all text-lg" onclick="event.preventDefault(); window.appConfirm(this, 'Chưa ai đủ điểm Chạm! Bạn có chắc muốn KẾT THÚC SỚM trận đấu này?', true);">
-                    <i class="bi bi-flag-fill"></i> KẾT THÚC SỚM
+    @if (Model.Match.Status == MatchStatus.Scheduled)
+    {
+        if (!Model.Match.Player1Id.HasValue || !Model.Match.Player2Id.HasValue)
+        {
+            <p class="text-gray-500 dark:text-gray-400 font-medium mb-2">Trận này chưa đủ hai vận động viên nên chưa thể bắt đầu.</p>
+        }
+        else
+        {
+            <p class="text-gray-500 dark:text-gray-400 font-medium mb-6">Bắt đầu trận đấu trước khi nhập tỷ số và thống kê.</p>
+            <form method="post" asp-page-handler="StartMatch" asp-route-id="@Model.Match.Id" asp-route-version="@Model.Match.Version">
+                <button type="submit" class="inline-flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-4 px-8 rounded-full font-bold shadow-md hover:bg-opacity-90 hover:scale-105 transition-all text-lg">
+                    <i class="bi bi-play-circle-fill"></i> BẮT ĐẦU TRẬN ĐẤU
                 </button>
-            }
-            else
-            {
-                <button type="submit" class="inline-flex justify-center items-center gap-2 bg-error text-white py-4 px-8 rounded-full font-bold shadow-md shadow-red-500/30 hover:bg-error/90 hover:scale-105 transition-all text-lg" onclick="event.preventDefault(); window.appConfirm(this, 'Bạn có chắc muốn kết thúc trận đấu này? Người chiến thắng sẽ tự động được ghi nhận dựa trên điểm số.', true);">
-                    <i class="bi bi-flag-fill"></i> KẾT THÚC TRẬN ĐẤU
-                </button>
-            }
-        </form>
+            </form>
+        }
+    }
+    else if (Model.Match.Status == MatchStatus.InProgress)
+    {
+        <p class="text-gray-500 dark:text-gray-400 font-medium">Ghi từng rack thắng; hệ thống tự kết thúc khi đủ điều kiện.</p>
+        @if (!Model.Match.Racks.Any(rack => !rack.IsVoided))
+        {
+            <div id="firstBreakerPanel" class="mt-4 max-w-md">
+                <label for="firstBreakerEntrantId" class="block mb-2 text-sm font-bold text-gray-700 dark:text-gray-200">
+                    Người phá rack đầu
+                </label>
+                <select id="firstBreakerEntrantId" class="form-select w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-slate-800">
+                    <option value="">-- Chọn sau khi thi lag --</option>
+                    <option value="@Model.Match.Player1Id">@EntrantName(Model.Match.Player1)</option>
+                    <option value="@Model.Match.Player2Id">@EntrantName(Model.Match.Player2)</option>
+                </select>
+            </div>
+        }
     }
     else if (Model.Match.Status == MatchStatus.AwaitingConfirmation)
     {
         <h4 class="mt-4 mb-2 text-2xl font-extrabold text-gray-900 dark:text-white">Chờ xác nhận kết quả</h4>
-        <p class="text-gray-500 dark:text-gray-400 font-medium mb-6">Kiểm tra lại tỉ số. Bấm Xác nhận để chốt kết quả và tính điểm Global Rating.</p>
+        <p class="text-gray-500 dark:text-gray-400 font-medium mb-6">
+            Kiểm tra lại tỷ số. Bấm Xác nhận để chốt kết quả
+            @(Model.Tournament.Format == TournamentFormat.Singles && Model.Tournament.IsRated ? "và tính Global Rating." : "(trận này không tính Global Rating).")
+        </p>
         <form method="post" asp-page-handler="ConfirmMatch" asp-route-id="@Model.Match.Id" asp-route-version="@Model.Match.Version">
-            <button type="submit" class="inline-flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-4 px-8 rounded-full font-bold shadow-md shadow-green-500/30 hover:bg-opacity-90 hover:scale-105 transition-all text-lg" onclick="event.preventDefault(); window.appConfirm(this, 'Thao tác này sẽ tính điểm hệ số Rating ELO và đẩy VĐV thắng đi tiếp. Chắc chắn?', false);">
+            <button type="submit" class="inline-flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-4 px-8 rounded-full font-bold shadow-md shadow-green-500/30 hover:bg-opacity-90 hover:scale-105 transition-all text-lg" data-confirm-message="Chốt kết quả và đưa bên thắng đi tiếp. Bạn chắc chắn?" data-confirm-danger="false">
                 <i class="bi bi-check-circle-fill"></i> XÁC NHẬN KẾT QUẢ
             </button>
         </form>
     }
     else if (Model.Match.Status >= MatchStatus.Confirmed && Model.Match.Status != MatchStatus.Cancelled)
     {
-        var winnerName = Model.Match.WinnerId == Model.Match.Player1Id ? Model.Match.Player1?.Athlete?.DisplayName : (Model.Match.WinnerId == Model.Match.Player2Id ? Model.Match.Player2?.Athlete?.DisplayName : "Không xác định");
+        var winnerName = Model.Match.WinnerId == Model.Match.Player1Id ? EntrantName(Model.Match.Player1) : (Model.Match.WinnerId == Model.Match.Player2Id ? EntrantName(Model.Match.Player2) : "Không xác định");
         <div class="mt-4 p-6 bg-green-50 dark:bg-green-900/20 border-2 border-green-500 rounded-xl mb-4">
             <h4 class="text-2xl font-extrabold text-green-700 dark:text-green-400 mb-2">
                 <i class="bi bi-check-circle-fill mr-2"></i> Trận đấu đã kết thúc
@@ -199,29 +246,104 @@
             </p>
         </div>
 
-        @if(TempData["ErrorMessage"] != null)
+        @if (User.IsInRole("Admin"))
         {
-            <div class="text-error font-bold mb-4 bg-red-100 p-3 rounded-lg dark:bg-red-900/20">
-                <i class="bi bi-exclamation-triangle-fill mr-1"></i> @TempData["ErrorMessage"]
-            </div>
-        }
-
-        <form method="post" asp-page-handler="ReopenMatch" asp-route-id="@Model.Match.Id" asp-route-version="@Model.Match.Version">
-            <button type="submit" class="inline-flex justify-center items-center gap-2 bg-gray-600 text-white dark:text-white py-3 px-6 rounded-full font-bold shadow-md hover:bg-gray-700 hover:scale-105 transition-all text-sm" onclick="event.preventDefault(); window.appConfirm(this, 'Thao tác này sẽ HỦY BỎ kết quả hiện tại, thu hồi điểm Rating và kéo VĐV trở lại nhánh đấu này để sửa điểm. Bạn có chắc chắn muốn thực hiện?', true);">
+            <button id="reopenMatchButton" type="button" class="inline-flex justify-center items-center gap-2 bg-gray-600 text-white dark:text-white py-3 px-6 rounded-full font-bold shadow-md hover:bg-gray-700 hover:scale-105 transition-all text-sm" data-match-action="reopen">
                 <i class="bi bi-arrow-counterclockwise"></i> MỞ LẠI TRẬN ĐẤU / SỬA TỶ SỐ
             </button>
-        </form>
+        }
     }
+
+    <div id="undoRackPanel" class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700 @(((Model.Match.Status == MatchStatus.InProgress || Model.Match.Status == MatchStatus.AwaitingConfirmation) && Model.Match.Racks.Any(rack => !rack.IsVoided)) ? "" : "hidden")">
+        <button type="button" data-match-action="undo-rack" class="inline-flex justify-center items-center gap-2 border-2 border-orange-500 text-orange-600 dark:text-orange-400 py-2.5 px-5 rounded-full font-bold hover:bg-orange-500 hover:text-white transition-colors">
+            <i class="bi bi-arrow-counterclockwise"></i> HOÀN TÁC RACK CUỐI
+        </button>
+    </div>
+</div>
+
+<div class="tactile-card rounded-xl p-6 mb-8 shadow-sm">
+    <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-extrabold text-gray-900 dark:text-white">
+            <i class="bi bi-clock-history mr-2"></i>Lịch sử rack
+        </h2>
+        <span class="text-xs font-bold text-gray-500 dark:text-gray-400">Mới nhất ở trên</span>
+    </div>
+    <div id="rackHistory" class="space-y-2">
+        @foreach (var rack in Model.Match.Racks.OrderByDescending(rack => rack.Sequence))
+        {
+            var winnerName = rack.WinnerEntrantId == Model.Match.Player1Id
+                ? EntrantName(Model.Match.Player1)
+                : EntrantName(Model.Match.Player2);
+            var breakerName = rack.BreakerEntrantId == Model.Match.Player1Id
+                ? EntrantName(Model.Match.Player1)
+                : rack.BreakerEntrantId == Model.Match.Player2Id
+                    ? EntrantName(Model.Match.Player2)
+                    : "Không có dữ liệu";
+            <div id="rack-@rack.Sequence" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3 @(rack.IsVoided ? "opacity-60 bg-gray-100 dark:bg-slate-800/50" : "bg-white/60 dark:bg-slate-800/30")">
+                <div class="font-bold text-gray-900 dark:text-white">
+                    Rack #@rack.Sequence · Thắng: @winnerName
+                    @if (rack.IsVoided)
+                    {
+                        <span class="ml-2 text-xs text-orange-600 dark:text-orange-400">ĐÃ HOÀN TÁC</span>
+                    }
+                </div>
+                <div class="text-sm text-gray-500 dark:text-gray-400">
+                    Phá: @breakerName
+                    @if (rack.IsVoided && !string.IsNullOrWhiteSpace(rack.VoidReason))
+                    {
+                        <span> · Lý do: @rack.VoidReason</span>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+    <p id="rackHistoryEmpty" class="text-center text-sm text-gray-500 dark:text-gray-400 py-4 @(Model.Match.Racks.Any() ? "hidden" : "")">
+        Chưa có rack nào được ghi.
+    </p>
 </div>
 
 @section Scripts {
-    <script>
+    <script nonce="@ViewContext.HttpContext.GetCspNonce()">
         let currentVersion = @Model.Match.Version;
+        const player1Id = @(Model.Match.Player1Id?.ToString() ?? "null");
+        const player2Id = @(Model.Match.Player2Id?.ToString() ?? "null");
+
+        function entrantName(entrantId) {
+            if (entrantId === player1Id) return document.getElementById('p1Name').innerText.trim();
+            if (entrantId === player2Id) return document.getElementById('p2Name').innerText.trim();
+            return 'Không có dữ liệu';
+        }
+
+        function updateNextBreaker(entrantId) {
+            const label = document.getElementById('nextBreakerName');
+            if (label && entrantId != null) label.innerText = entrantName(entrantId);
+        }
+
+        function prependRackHistory(rack) {
+            if (!rack) return;
+            const history = document.getElementById('rackHistory');
+            const item = document.createElement('div');
+            item.id = `rack-${rack.sequence}`;
+            item.className = 'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3 bg-white/60 dark:bg-slate-800/30';
+
+            const winner = document.createElement('div');
+            winner.className = 'font-bold text-gray-900 dark:text-white';
+            winner.textContent = `Rack #${rack.sequence} · Thắng: ${entrantName(rack.winnerEntrantId)}`;
+
+            const breaker = document.createElement('div');
+            breaker.className = 'text-sm text-gray-500 dark:text-gray-400';
+            breaker.textContent = `Phá: ${entrantName(rack.breakerEntrantId)}`;
+
+            item.append(winner, breaker);
+            history.prepend(item);
+            document.getElementById('firstBreakerPanel')?.classList.add('hidden');
+            document.getElementById('rackHistoryEmpty')?.classList.add('hidden');
+            document.getElementById('undoRackPanel')?.classList.remove('hidden');
+        }
         
-        async function updateScore(p1, p2) {
+        async function sendRackCommand(handler, values) {
             const formData = new FormData();
-            formData.append('p1', p1);
-            formData.append('p2', p2);
+            Object.entries(values).forEach(([key, value]) => formData.append(key, value));
             formData.append('version', currentVersion);
             
             const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
@@ -230,35 +352,90 @@
             }
 
             try {
-                const response = await fetch(`?handler=UpdateScore`, {
+                const response = await fetch(`?handler=${handler}`, {
                     method: 'POST',
                     body: formData
                 });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    if (data.success) {
-                        document.getElementById('p1Score').innerText = data.p1Score;
-                        document.getElementById('p2Score').innerText = data.p2Score;
-                        currentVersion = data.newVersion;
-                        
-                        if (data.isMatchEnded) {
-                            window.location.reload();
-                        }
-                    } else {
-                        if (data.reload) {
-                            window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message + ' (Dữ liệu đã thay đổi)', type: 'error' } }));
-                            setTimeout(() => { if (confirm('Dữ liệu đã bị thay đổi trên máy chủ. Tải lại trang ngay?')) window.location.reload(); }, 500);
-                        } else {
-                            window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message, type: 'error' } }));
-                        }
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    const message = data.message || 'Lỗi xử lý từ máy chủ.';
+                    window.dispatchEvent(new CustomEvent('toast', { detail: { message, type: 'error' } }));
+                    if (response.status === 409 || data.reload) {
+                        setTimeout(() => { if (confirm('Dữ liệu đã thay đổi trên máy chủ. Tải lại trang ngay?')) window.location.reload(); }, 500);
                     }
-                } else {
-                    window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Lỗi xử lý từ máy chủ.', type: 'error' } }));
+                    return;
+                }
+
+                document.getElementById('p1Score').innerText = data.p1Score;
+                document.getElementById('p2Score').innerText = data.p2Score;
+                document.getElementById('p1Actual').innerText = data.p1Actual;
+                document.getElementById('p2Actual').innerText = data.p2Actual;
+                currentVersion = data.newVersion;
+
+                if (handler === 'RecordRack') {
+                    prependRackHistory(data.rack);
+                    updateNextBreaker(data.nextBreakerEntrantId);
+                }
+
+                if (data.isMatchEnded || handler === 'UndoLastRack') {
+                    window.location.reload();
                 }
             } catch (err) {
                 console.error(err);
                 window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Lỗi kết nối. Vui lòng thử lại.', type: 'error' } }));
+            }
+        }
+
+        function recordRack(winnerEntrantId) {
+            const firstBreakerSelect = document.getElementById('firstBreakerEntrantId');
+            const firstBreakerEntrantId = firstBreakerSelect?.value ?? '';
+            if (firstBreakerSelect && !firstBreakerEntrantId) {
+                window.dispatchEvent(new CustomEvent('toast', {
+                    detail: { message: 'Vui lòng chọn người phá rack đầu.', type: 'error' }
+                }));
+                return;
+            }
+
+            return sendRackCommand('RecordRack', { winnerEntrantId, firstBreakerEntrantId });
+        }
+
+        function undoLastRack() {
+            const reason = prompt('Nhập lý do hoàn tác rack cuối:');
+            if (!reason || !reason.trim()) return;
+            return sendRackCommand('UndoLastRack', { reason: reason.trim() });
+        }
+
+        async function reopenMatch() {
+            const reason = prompt('Nhập lý do bắt buộc để mở lại trận đấu:');
+            if (!reason || !reason.trim()) return;
+            if (!confirm('Kết quả, nhánh đấu và rating của trận sẽ được hoàn tác trong cùng một giao dịch. Tiếp tục?')) return;
+
+            const button = document.getElementById('reopenMatchButton');
+            button.disabled = true;
+            const formData = new FormData();
+            formData.append('reason', reason.trim());
+            formData.append('version', currentVersion);
+            const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+            if (tokenElement) formData.append('__RequestVerificationToken', tokenElement.value);
+
+            try {
+                const response = await fetch('?handler=ReopenMatch', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message || 'Không thể mở lại trận đấu.', type: 'error' } }));
+                    if (response.status === 409 || data.reload) {
+                        setTimeout(() => { if (confirm('Dữ liệu đã thay đổi trên máy chủ. Tải lại trang ngay?')) window.location.reload(); }, 500);
+                    }
+                    return;
+                }
+
+                currentVersion = data.newVersion;
+                window.location.reload();
+            } catch (err) {
+                console.error(err);
+                window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Lỗi kết nối. Vui lòng thử lại.', type: 'error' } }));
+            } finally {
+                button.disabled = false;
             }
         }
 
@@ -281,23 +458,20 @@
                     body: formData
                 });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    if (data.success) {
-                        document.getElementById('p1Br').innerText = data.p1Br;
-                        document.getElementById('p2Br').innerText = data.p2Br;
-                        document.getElementById('p1To').innerText = data.p1To;
-                        document.getElementById('p2To').innerText = data.p2To;
-                        currentVersion = data.newVersion;
-                    } else {
-                        if (data.reload) {
-                            window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message + ' (Dữ liệu đã thay đổi)', type: 'error' } }));
-                            setTimeout(() => { if (confirm('Dữ liệu đã bị thay đổi trên máy chủ. Tải lại trang ngay?')) window.location.reload(); }, 500);
-                        } else {
-                            window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message, type: 'error' } }));
-                        }
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message || 'Lỗi xử lý từ máy chủ.', type: 'error' } }));
+                    if (response.status === 409 || data.reload) {
+                        setTimeout(() => { if (confirm('Dữ liệu đã bị thay đổi trên máy chủ. Tải lại trang ngay?')) window.location.reload(); }, 500);
                     }
+                    return;
                 }
+
+                document.getElementById('p1Br').innerText = data.p1Br;
+                document.getElementById('p2Br').innerText = data.p2Br;
+                document.getElementById('p1To').innerText = data.p1To;
+                document.getElementById('p2To').innerText = data.p2To;
+                currentVersion = data.newVersion;
             } catch (err) {
                 console.error(err);
             }
@@ -320,20 +494,17 @@
                     body: formData
                 });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    if (data.success) {
-                        currentVersion = data.newVersion;
-                        window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Đã lưu tên bàn', type: 'success' } }));
-                    } else {
-                        if (data.reload) {
-                            window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message + ' (Dữ liệu đã thay đổi)', type: 'error' } }));
-                            setTimeout(() => { if (confirm('Dữ liệu đã bị thay đổi trên máy chủ. Tải lại trang ngay?')) window.location.reload(); }, 500);
-                        } else {
-                            window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message, type: 'error' } }));
-                        }
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    window.dispatchEvent(new CustomEvent('toast', { detail: { message: data.message || 'Lỗi xử lý từ máy chủ.', type: 'error' } }));
+                    if (response.status === 409 || data.reload) {
+                        setTimeout(() => { if (confirm('Dữ liệu đã bị thay đổi trên máy chủ. Tải lại trang ngay?')) window.location.reload(); }, 500);
                     }
+                    return;
                 }
+
+                currentVersion = data.newVersion;
+                window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Đã lưu tên bàn', type: 'success' } }));
             } catch (err) {
                 console.error(err);
             }

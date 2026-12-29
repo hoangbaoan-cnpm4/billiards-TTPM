@@ -15,11 +15,16 @@ namespace Billiards.Web.Pages.Management.Tournaments
     {
         private readonly AppDbContext _context;
         private readonly ITournamentDrawService _drawService;
+        private readonly IStandingsService _standingsService;
 
-        public GroupsModel(AppDbContext context, ITournamentDrawService drawService)
+        public GroupsModel(
+            AppDbContext context,
+            ITournamentDrawService drawService,
+            IStandingsService standingsService)
         {
             _context = context;
             _drawService = drawService;
+            _standingsService = standingsService;
         }
 
         public Tournament Tournament { get; set; } = null!;
@@ -27,6 +32,7 @@ namespace Billiards.Web.Pages.Management.Tournaments
         public TournamentStage? NextStage { get; set; }
         public List<TournamentGroup> Groups { get; set; } = new List<TournamentGroup>();
         public List<Match> Matches { get; set; } = new List<Match>();
+        public Dictionary<int, IReadOnlyList<StandingEntry>> GroupStandings { get; set; } = new();
 
         public async Task<IActionResult> OnGetAsync(int id, int? stageId)
         {
@@ -37,7 +43,8 @@ namespace Billiards.Web.Pages.Management.Tournaments
             TournamentStage? stage;
             if (stageId.HasValue && stageId > 0)
             {
-                stage = await _context.TournamentStages.FindAsync(stageId.Value);
+                stage = await _context.TournamentStages.SingleOrDefaultAsync(item =>
+                    item.Id == stageId.Value && item.TournamentId == id);
             }
             else
             {
@@ -60,31 +67,40 @@ namespace Billiards.Web.Pages.Management.Tournaments
                 .FirstOrDefaultAsync();
 
             Groups = await _context.TournamentGroups
+                .AsNoTracking()
                 .Include(g => g.Members).ThenInclude(m => m.Entrant).ThenInclude(e => e.Members).ThenInclude(mem => mem.Athlete)
                 .Where(g => g.StageId == stage.Id)
                 .OrderBy(g => g.Name)
                 .ToListAsync();
 
             Matches = await _context.Matches
-                .Include(m => m.Player1).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
-                .Include(m => m.Player2).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .AsNoTracking()
+                .Include(m => m.Player1!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .Include(m => m.Player2!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
                 .Where(m => m.StageId == stage.Id)
                 .ToListAsync();
 
-            // Dynamic points calculation
             foreach (var group in Groups)
             {
                 var groupMatches = Matches.Where(m => m.GroupId == group.Id).ToList();
-                foreach (var member in group.Members)
+                var standings = _standingsService.Calculate(
+                    Stage,
+                    group.Members.Select(member => member.Entrant),
+                    groupMatches);
+                GroupStandings[group.Id] = standings;
+                var memberByEntrantId = group.Members.ToDictionary(member => member.EntrantId);
+
+                foreach (var standing in standings)
                 {
-                    member.Points = groupMatches.Count(m => m.WinnerId == member.EntrantId && m.Status == MatchStatus.Confirmed);
-                    member.GamesWon = groupMatches
-                        .Where(m => m.Status == MatchStatus.Confirmed && (m.Player1Id == member.EntrantId || m.Player2Id == member.EntrantId))
-                        .Sum(m => m.Player1Id == member.EntrantId ? m.Player1Score - m.Player2Score : m.Player2Score - m.Player1Score);
+                    var member = memberByEntrantId[standing.Entrant.Id];
+                    member.Points = standing.Points;
+                    member.GamesWon = standing.GamesWon;
+                    member.GamesLost = standing.GamesLost;
+                    member.Rank = standing.Rank;
                 }
-                group.Members = group.Members
-                    .OrderByDescending(m => m.Points)
-                    .ThenByDescending(m => m.GamesWon)
+
+                group.Members = standings
+                    .Select(standing => memberByEntrantId[standing.Entrant.Id])
                     .ToList();
             }
 
@@ -93,60 +109,89 @@ namespace Billiards.Web.Pages.Management.Tournaments
 
         public async Task<IActionResult> OnPostGenerateGroupsAsync(int id, int stageId)
         {
-            var stage = await _context.TournamentStages.FindAsync(stageId);
+            var stage = await _context.TournamentStages
+                .SingleOrDefaultAsync(item => item.Id == stageId && item.TournamentId == id);
             if (stage == null) return NotFound();
 
             var entrants = await _context.TournamentEntrants
                 .Where(e => e.TournamentId == id)
                 .ToListAsync();
 
-            // Clear old matches in this stage
-            var oldMatches = await _context.Matches.Where(m => m.StageId == stageId).ToListAsync();
-            _context.Matches.RemoveRange(oldMatches);
-
-            // Clear old groups and their members
-            var oldGroups = await _context.TournamentGroups.Where(g => g.StageId == stageId).ToListAsync();
-            var groupIds = oldGroups.Select(g => g.Id).ToList();
-            
-            if (groupIds.Any())
+            var alreadyGenerated = await _context.TournamentGroups.AnyAsync(group => group.StageId == stageId) ||
+                                   await _context.Matches.AnyAsync(match => match.StageId == stageId);
+            if (alreadyGenerated)
             {
-                var groupMembers = await _context.GroupMembers.Where(m => groupIds.Contains(m.GroupId)).ToListAsync();
-                _context.GroupMembers.RemoveRange(groupMembers);
+                TempData["ErrorMessage"] = "Bảng đấu đã tồn tại; hệ thống không tự động xóa dữ liệu cũ để tạo lại.";
+                return RedirectToPage(new { id, stageId });
             }
 
-            _context.TournamentGroups.RemoveRange(oldGroups);
-            await _context.SaveChangesAsync();
-
-            await _drawService.GenerateGroupsAsync(stageId, stage.GroupCount ?? 2, entrants);
+            try
+            {
+                await _drawService.GenerateGroupsAsync(stageId, stage.GroupCount ?? 2, entrants);
+                TempData["SuccessMessage"] = "Đã tạo bảng đấu.";
+            }
+            catch (InvalidOperationException exception)
+            {
+                TempData["ErrorMessage"] = exception.Message;
+            }
 
             return RedirectToPage(new { id, stageId });
         }
 
         public async Task<IActionResult> OnPostGenerateMatchesAsync(int id, int stageId)
         {
-            var oldMatches = await _context.Matches.Where(m => m.StageId == stageId).ToListAsync();
-            _context.Matches.RemoveRange(oldMatches);
-            await _context.SaveChangesAsync();
+            var stageExists = await _context.TournamentStages.AnyAsync(stage =>
+                stage.Id == stageId && stage.TournamentId == id);
+            if (!stageExists) return NotFound();
 
-            await _drawService.GenerateRoundRobinMatchesAsync(stageId);
+            try
+            {
+                await _drawService.GenerateRoundRobinMatchesAsync(stageId);
+                TempData["SuccessMessage"] = "Đã tạo lịch vòng tròn. Nếu lịch đã tồn tại, hệ thống giữ nguyên dữ liệu hiện có.";
+            }
+            catch (InvalidOperationException exception)
+            {
+                TempData["ErrorMessage"] = exception.Message;
+            }
 
             return RedirectToPage(new { id, stageId });
         }
 
         public async Task<IActionResult> OnPostUpdateGroupsAsync(int id, int stageId, [FromForm] Dictionary<int, int> MemberGroups)
         {
-            var stage = await _context.TournamentStages.FindAsync(stageId);
+            var stage = await _context.TournamentStages
+                .SingleOrDefaultAsync(item => item.Id == stageId && item.TournamentId == id);
             if (stage == null) return NotFound();
+
+            var allowedGroupIds = await _context.TournamentGroups
+                .Where(group => group.StageId == stageId)
+                .Select(group => group.Id)
+                .ToListAsync();
+            if (MemberGroups.Values.Any(groupId => !allowedGroupIds.Contains(groupId)))
+            {
+                return BadRequest("Nhóm đích không thuộc vòng đấu hiện tại.");
+            }
 
             // Clear old matches in this stage since groups have changed
             var oldMatches = await _context.Matches.Where(m => m.StageId == stageId).ToListAsync();
             if (oldMatches.Any())
             {
+                if (oldMatches.Any(match => match.Status != MatchStatus.Scheduled))
+                {
+                    TempData["ErrorMessage"] = "Không thể đổi bảng sau khi một trận đã bắt đầu hoặc có kết quả.";
+                    return RedirectToPage(new { id, stageId });
+                }
                 _context.Matches.RemoveRange(oldMatches);
             }
 
             var memberIds = MemberGroups.Keys.ToList();
-            var members = await _context.GroupMembers.Where(m => memberIds.Contains(m.Id)).ToListAsync();
+            var members = await _context.GroupMembers
+                .Where(member => memberIds.Contains(member.Id) && allowedGroupIds.Contains(member.GroupId))
+                .ToListAsync();
+            if (members.Count != memberIds.Distinct().Count())
+            {
+                return BadRequest("Thành viên bảng không thuộc vòng đấu hiện tại.");
+            }
 
             foreach (var member in members)
             {
@@ -164,8 +209,30 @@ namespace Billiards.Web.Pages.Management.Tournaments
         
         public async Task<IActionResult> OnPostAdvanceToBracketAsync(int id, int stageId, int knockoutStageId, string advanceFormat)
         {
-            var stage = await _context.TournamentStages.FindAsync(stageId);
+            string[] allowedFormats = ["2G-4", "2G-8", "3G-4", "3G-8", "4G-4", "4G-8"];
+            if (!allowedFormats.Contains(advanceFormat, StringComparer.Ordinal))
+            {
+                return BadRequest("Cấu hình lấy người từ vòng bảng không hợp lệ.");
+            }
+
+            var stage = await _context.TournamentStages
+                .SingleOrDefaultAsync(item => item.Id == stageId && item.TournamentId == id);
             if (stage == null) return NotFound();
+
+            var groupCount = await _context.TournamentGroups.CountAsync(group => group.StageId == stageId);
+            if (!advanceFormat.StartsWith($"{groupCount}G-", StringComparison.Ordinal))
+            {
+                return BadRequest("Mẫu đi tiếp được chọn không khớp với số bảng hiện tại.");
+            }
+
+            var knockoutStage = await _context.TournamentStages.SingleOrDefaultAsync(item =>
+                item.Id == knockoutStageId && item.TournamentId == id);
+            if (knockoutStage is null ||
+                (knockoutStage.Type != StageType.SingleElimination &&
+                 knockoutStage.Type != StageType.DoubleElimination))
+            {
+                return BadRequest("Vòng đấu loại trực tiếp không thuộc giải hiện tại.");
+            }
 
             var matches = await _context.Matches.Where(m => m.StageId == stageId).ToListAsync();
             if (!matches.Any())
@@ -180,11 +247,15 @@ namespace Billiards.Web.Pages.Management.Tournaments
                 return RedirectToPage(new { id, stageId });
             }
 
-            var oldMatches = await _context.Matches.Where(m => m.StageId == knockoutStageId).ToListAsync();
-            _context.Matches.RemoveRange(oldMatches);
-            await _context.SaveChangesAsync();
-
-            await _drawService.GenerateGroupToBracketAsync(stageId, knockoutStageId, stage.ParticipantsToAdvancePerGroup ?? 2, advanceFormat);
+            try
+            {
+                await _drawService.GenerateGroupToBracketAsync(stageId, knockoutStageId, stage.ParticipantsToAdvancePerGroup ?? 2, advanceFormat);
+            }
+            catch (InvalidOperationException exception)
+            {
+                TempData["ErrorMessage"] = exception.Message;
+                return RedirectToPage(new { id, stageId });
+            }
 
             return RedirectToPage("Bracket", new { id, stageId = knockoutStageId });
         }

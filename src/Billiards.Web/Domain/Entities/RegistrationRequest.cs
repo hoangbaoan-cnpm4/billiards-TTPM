@@ -15,6 +15,14 @@ namespace Billiards.Web.Domain.Entities
         public Guid? ExistingAthleteId { get; set; }
         public Athlete? ExistingAthlete { get; set; }
 
+        // ExistingAthleteId is only the athlete selected by the public form.
+        // AthleteId and EntrantId are the authoritative links established by approval.
+        public Guid? AthleteId { get; set; }
+        public Athlete? Athlete { get; set; }
+
+        public int? EntrantId { get; set; }
+        public TournamentEntrant? Entrant { get; set; }
+
         public RegistrationRequestStatus Status { get; set; } = RegistrationRequestStatus.Pending;
         
         public string? ReviewedByUserId { get; set; }

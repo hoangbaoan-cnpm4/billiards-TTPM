@@ -1,6 +1,7 @@
 using Billiards.Web.Data;
 using Billiards.Web.Domain.Entities;
 using Billiards.Web.Domain.Enums;
+using Billiards.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -10,24 +11,17 @@ using System.Threading.Tasks;
 
 namespace Billiards.Web.Pages.Public.Tournaments
 {
-    public class LeaderboardEntry
-    {
-        public TournamentEntrant Entrant { get; set; } = null!;
-        public int MatchesWon { get; set; }
-        public int MatchesLost { get; set; }
-        public int GamesWon { get; set; }
-        public int GamesLost { get; set; }
-        public int Difference => GamesWon - GamesLost;
-        public int Points { get; set; }
-    }
-
     public class DetailsModel : PageModel
     {
         private readonly AppDbContext _context;
+        private readonly IStandingsService _standingsService;
+        private readonly IMarkdownService _markdownService;
 
-        public DetailsModel(AppDbContext context)
+        public DetailsModel(AppDbContext context, IStandingsService standingsService, IMarkdownService markdownService)
         {
             _context = context;
+            _standingsService = standingsService;
+            _markdownService = markdownService;
         }
 
         public Tournament Tournament { get; set; } = null!;
@@ -35,9 +29,11 @@ namespace Billiards.Web.Pages.Public.Tournaments
         public IList<TournamentStage> Stages { get; set; } = new List<TournamentStage>();
         public IList<Match> Matches { get; set; } = new List<Match>();
         public IList<TournamentGroup> Groups { get; set; } = new List<TournamentGroup>();
-        public IList<LeaderboardEntry> Leaderboard { get; set; } = new List<LeaderboardEntry>();
+        public IList<StandingEntry> Leaderboard { get; set; } = new List<StandingEntry>();
+        public Dictionary<int, IReadOnlyList<StandingEntry>> GroupStandings { get; set; } = new();
         public IList<TournamentPrize> Prizes { get; set; } = new List<TournamentPrize>();
         public IList<TournamentSponsor> Sponsors { get; set; } = new List<TournamentSponsor>();
+        public string RulesHtml { get; private set; } = string.Empty;
 
         public async Task<IActionResult> OnGetAsync(string slug)
         {
@@ -47,8 +43,10 @@ namespace Billiards.Web.Pages.Public.Tournaments
             if (tournament == null) return NotFound();
 
             Tournament = tournament;
+            RulesHtml = _markdownService.ToSafeHtml(tournament.RulesContent);
 
             Entrants = await _context.TournamentEntrants
+                .AsNoTracking()
                 .Include(e => e.Members).ThenInclude(mem => mem.Athlete)
                 .Where(e => e.TournamentId == tournament.Id)
                 .OrderBy(e => e.FinalTier)
@@ -56,17 +54,20 @@ namespace Billiards.Web.Pages.Public.Tournaments
                 .ToListAsync();
 
             Stages = await _context.TournamentStages
+                .AsNoTracking()
                 .Where(s => s.TournamentId == tournament.Id)
                 .OrderBy(s => s.Sequence)
                 .ToListAsync();
 
             Matches = await _context.Matches
-                .Include(m => m.Player1).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
-                .Include(m => m.Player2).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .AsNoTracking()
+                .Include(m => m.Player1!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .Include(m => m.Player2!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
                 .Where(m => m.TournamentId == tournament.Id)
                 .ToListAsync();
 
             Groups = await _context.TournamentGroups
+                .AsNoTracking()
                 .Include(g => g.Members).ThenInclude(m => m.Entrant).ThenInclude(e => e.Members).ThenInclude(mem => mem.Athlete)
                 .Where(g => g.Stage.TournamentId == tournament.Id)
                 .OrderBy(g => g.Name)
@@ -82,102 +83,38 @@ namespace Billiards.Web.Pages.Public.Tournaments
                 .OrderBy(s => s.Tier).ThenBy(s => s.Name)
                 .ToListAsync();
 
-            // Dynamic points calculation for groups
             foreach (var group in Groups)
             {
                 var groupMatches = Matches.Where(m => m.GroupId == group.Id).ToList();
                 var stage = Stages.FirstOrDefault(s => s.Id == group.StageId);
-
-                foreach (var member in group.Members)
+                if (stage is null)
                 {
-                    int won = groupMatches.Count(m => m.WinnerId == member.EntrantId && m.Status == MatchStatus.Confirmed);
-                    int walkovers = groupMatches.Count(m => m.WinnerId == member.EntrantId && m.Status == MatchStatus.Walkover);
-                    int lost = groupMatches.Count(m => m.WinnerId != null && m.WinnerId != member.EntrantId && (m.Status == MatchStatus.Confirmed || m.Status == MatchStatus.Walkover));
+                    continue;
+                }
 
-                    if (stage != null)
-                    {
-                        member.Points = (won * stage.PointsForWin) + (walkovers * stage.PointsForWalkover) + (lost * stage.PointsForLoss);
-                    }
-                    else
-                    {
-                        member.Points = won;
-                    }
+                var standings = _standingsService.Calculate(
+                    stage,
+                    group.Members.Select(member => member.Entrant),
+                    groupMatches);
+                GroupStandings[group.Id] = standings;
+                var memberByEntrantId = group.Members.ToDictionary(member => member.EntrantId);
+                foreach (var standing in standings)
+                {
+                    var member = memberByEntrantId[standing.Entrant.Id];
+                    member.Points = standing.Points;
+                    member.GamesWon = standing.GamesWon;
+                    member.GamesLost = standing.GamesLost;
+                    member.Rank = standing.Rank;
+                }
 
-                    member.GamesWon = groupMatches
-                        .Where(m => m.Status == MatchStatus.Confirmed && (m.Player1Id == member.EntrantId || m.Player2Id == member.EntrantId))
-                        .Sum(m => m.Player1Id == member.EntrantId ? m.Player1Score - m.Player2Score : m.Player2Score - m.Player1Score);
-                }
-                
-                if (stage?.TieBreakerRule == TieBreakerRule.GamesWon)
-                {
-                    group.Members = group.Members
-                        .OrderByDescending(m => m.Points)
-                        .ThenByDescending(m => groupMatches.Where(gm => gm.Status == MatchStatus.Confirmed && (gm.Player1Id == m.EntrantId || gm.Player2Id == m.EntrantId)).Sum(gm => gm.Player1Id == m.EntrantId ? gm.Player1Score : gm.Player2Score))
-                        .ToList();
-                }
-                else
-                {
-                    group.Members = group.Members
-                        .OrderByDescending(m => m.Points)
-                        .ThenByDescending(m => m.GamesWon)
-                        .ToList();
-                }
+                group.Members = standings
+                    .Select(standing => memberByEntrantId[standing.Entrant.Id])
+                    .ToList();
             }
 
-            // Calculate global leaderboard
-            Leaderboard = Entrants.Select(e =>
-            {
-                var entrantMatches = Matches.Where(m => (m.Status == MatchStatus.Confirmed || m.Status == MatchStatus.Walkover) && (m.Player1Id == e.Id || m.Player2Id == e.Id)).ToList();
-                var wonMatches = entrantMatches.Where(m => m.WinnerId == e.Id && m.Status == MatchStatus.Confirmed).ToList();
-                var walkoverMatches = entrantMatches.Where(m => m.WinnerId == e.Id && m.Status == MatchStatus.Walkover).ToList();
-                var lostMatches = entrantMatches.Where(m => m.WinnerId != null && m.WinnerId != e.Id).ToList();
-
-                int gamesWon = 0;
-                int gamesLost = 0;
-                int totalPoints = 0;
-
-                foreach (var m in entrantMatches)
-                {
-                    var stage = Stages.FirstOrDefault(s => s.Id == m.StageId);
-                    int ptsForWin = stage?.PointsForWin ?? 3;
-                    int ptsForLoss = stage?.PointsForLoss ?? 0;
-                    int ptsForWalkover = stage?.PointsForWalkover ?? 3;
-
-                    if (m.WinnerId == e.Id)
-                    {
-                        totalPoints += m.Status == MatchStatus.Walkover ? ptsForWalkover : ptsForWin;
-                    }
-                    else if (m.WinnerId != null)
-                    {
-                        totalPoints += ptsForLoss;
-                    }
-
-                    if (m.Player1Id == e.Id)
-                    {
-                        gamesWon += m.Player1Score;
-                        gamesLost += m.Player2Score;
-                    }
-                    else
-                    {
-                        gamesWon += m.Player2Score;
-                        gamesLost += m.Player1Score;
-                    }
-                }
-
-                return new LeaderboardEntry
-                {
-                    Entrant = e,
-                    MatchesWon = wonMatches.Count + walkoverMatches.Count,
-                    MatchesLost = lostMatches.Count,
-                    GamesWon = gamesWon,
-                    GamesLost = gamesLost,
-                    Points = totalPoints
-                };
-            })
-            .OrderByDescending(l => l.Points)
-            .ThenByDescending(l => l.Difference)
-            .ThenByDescending(l => l.GamesWon)
-            .ToList();
+            Leaderboard = _standingsService
+                .CalculateTournament(Entrants, Stages, Matches)
+                .ToList();
 
             return Page();
         }

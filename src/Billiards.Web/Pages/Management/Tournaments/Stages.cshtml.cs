@@ -34,29 +34,40 @@ namespace Billiards.Web.Pages.Management.Tournaments
         public class InputModel
         {
             [Required]
+            [StringLength(100, MinimumLength = 2)]
             public string Name { get; set; } = string.Empty;
 
             [Required]
+            [EnumDataType(typeof(StageType))]
             public StageType Type { get; set; }
 
+            [Range(1, int.MaxValue)]
             public int Sequence { get; set; }
 
+            [Range(1, 256)]
             public int? GroupCount { get; set; }
             
+            [Range(1, 256)]
             public int? ParticipantsToAdvancePerGroup { get; set; }
 
-            public int Race { get; set; } = 7;
+            [Range(1, int.MaxValue)]
+            public int Race { get; set; } = 5;
             public bool HasThirdPlaceMatch { get; set; } = false;
 
-            public BreakRule BreakRule { get; set; } = BreakRule.AlternateBreaks;
+            [EnumDataType(typeof(BreakRule))]
+            public BreakRule BreakRule { get; set; } = BreakRule.WinnerBreaks;
+            public bool UseTournamentHandicapMatrix { get; set; } = true;
             public bool WinByTwo { get; set; } = false;
+            [Range(1, int.MaxValue)]
             public int MaxRace { get; set; } = 9;
+            [Range(1, int.MaxValue)]
             public int CycleCount { get; set; } = 1;
 
-            public int PointsForWin { get; set; } = 3;
-            public int PointsForDraw { get; set; } = 1;
-            public int PointsForLoss { get; set; } = 0;
-            public int PointsForWalkover { get; set; } = 3;
+            [Range(0, 1000)] public int PointsForWin { get; set; } = 3;
+            [Range(0, 1000)] public int PointsForDraw { get; set; } = 1;
+            [Range(0, 1000)] public int PointsForLoss { get; set; } = 0;
+            [Range(0, 1000)] public int PointsForWalkover { get; set; } = 3;
+            [EnumDataType(typeof(TieBreakerRule))]
             public TieBreakerRule TieBreakerRule { get; set; } = TieBreakerRule.GameDifference;
         }
 
@@ -76,6 +87,19 @@ namespace Billiards.Web.Pages.Management.Tournaments
             SmartSuggestion = GenerateSmartSuggestion(EntrantCount);
 
             Input.Sequence = Stages.Count + 1;
+            if (Stages.LastOrDefault() is { } lastStage)
+            {
+                Input.Race = lastStage.Race;
+                Input.BreakRule = lastStage.BreakRule;
+                Input.UseTournamentHandicapMatrix = lastStage.UseTournamentHandicapMatrix;
+                Input.WinByTwo = lastStage.WinByTwo;
+                Input.MaxRace = lastStage.MaxRace ?? lastStage.Race;
+                Input.PointsForWin = lastStage.PointsForWin;
+                Input.PointsForDraw = lastStage.PointsForDraw;
+                Input.PointsForLoss = lastStage.PointsForLoss;
+                Input.PointsForWalkover = lastStage.PointsForWalkover;
+                Input.TieBreakerRule = lastStage.TieBreakerRule;
+            }
 
             return Page();
         }
@@ -115,7 +139,35 @@ namespace Billiards.Web.Pages.Management.Tournaments
 
         public async Task<IActionResult> OnPostAddStageAsync(int id)
         {
-            if (!ModelState.IsValid) return RedirectToPage(new { id });
+            if (!await _context.Tournaments.AnyAsync(tournament => tournament.Id == id))
+            {
+                return NotFound();
+            }
+
+            if (!Enum.IsDefined(Input.Type) || !Enum.IsDefined(Input.BreakRule) || !Enum.IsDefined(Input.TieBreakerRule))
+            {
+                ModelState.AddModelError(string.Empty, "Thể thức hoặc luật phá bóng không hợp lệ.");
+            }
+
+            if (Input.MaxRace < Input.Race)
+            {
+                ModelState.AddModelError(string.Empty, "Chạm tối đa không được nhỏ hơn mức chạm.");
+            }
+
+            if (Input.Type is StageType.RoundRobin or StageType.GroupToSingleElimination &&
+                (!Input.GroupCount.HasValue || !Input.ParticipantsToAdvancePerGroup.HasValue))
+            {
+                ModelState.AddModelError(string.Empty, "Vòng bảng phải có số bảng và số người đi tiếp mỗi bảng.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = string.Join(" ", ModelState.Values
+                    .SelectMany(value => value.Errors)
+                    .Select(error => error.ErrorMessage)
+                    .Where(message => !string.IsNullOrWhiteSpace(message)));
+                return RedirectToPage(new { id });
+            }
 
             _context.TournamentStages.Add(new TournamentStage
             {
@@ -133,6 +185,7 @@ namespace Billiards.Web.Pages.Management.Tournaments
                 PointsForWalkover = Input.PointsForWalkover,
                 TieBreakerRule = Input.TieBreakerRule,
                 BreakRule = Input.BreakRule,
+                UseTournamentHandicapMatrix = Input.UseTournamentHandicapMatrix,
                 WinByTwo = Input.WinByTwo,
                 MaxRace = Input.MaxRace,
                 CycleCount = Input.CycleCount
@@ -171,7 +224,8 @@ namespace Billiards.Web.Pages.Management.Tournaments
 
         public async Task<IActionResult> OnPostGenerateKnockoutAsync(int id, int stageId)
         {
-            var stage = await _context.TournamentStages.FindAsync(stageId);
+            var stage = await _context.TournamentStages.SingleOrDefaultAsync(item =>
+                item.Id == stageId && item.TournamentId == id);
             if (stage == null || (stage.Type != StageType.SingleElimination && stage.Type != StageType.DoubleElimination)) return RedirectToPage(new { id });
 
             // Check if matches already exist
@@ -185,19 +239,36 @@ namespace Billiards.Web.Pages.Management.Tournaments
                 .ThenByDescending(e => e.RatingSnapshot)
                 .ToListAsync();
 
-            var matches = _drawService.GenerateKnockoutBracket(stage, entrants);
-            _context.Matches.AddRange(matches);
-            await _context.SaveChangesAsync();
+            try
+            {
+                var matches = await _drawService.GenerateKnockoutBracketAsync(stage, entrants);
+                _context.Matches.AddRange(matches);
+                await _context.SaveChangesAsync();
+                TempData["SuccessMessage"] = "Đã tạo bracket loại trực tiếp.";
+            }
+            catch (InvalidOperationException exception)
+            {
+                TempData["ErrorMessage"] = exception.Message;
+            }
 
             return RedirectToPage(new { id });
         }
 
         public async Task<IActionResult> OnPostGenerateSwissAsync(int id, int stageId)
         {
-            var stage = await _context.TournamentStages.FindAsync(stageId);
+            var stage = await _context.TournamentStages.SingleOrDefaultAsync(item =>
+                item.Id == stageId && item.TournamentId == id);
             if (stage == null || stage.Type != StageType.SwissSystem) return RedirectToPage(new { id });
 
-            await _drawService.GenerateSwissPairingsAsync(stageId);
+            try
+            {
+                await _drawService.GenerateSwissPairingsAsync(stageId);
+                TempData["SuccessMessage"] = "Đã ghép vòng Swiss tiếp theo.";
+            }
+            catch (InvalidOperationException exception)
+            {
+                TempData["ErrorMessage"] = exception.Message;
+            }
 
             return RedirectToPage(new { id });
         }

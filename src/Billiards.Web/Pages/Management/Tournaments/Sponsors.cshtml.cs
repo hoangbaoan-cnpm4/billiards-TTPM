@@ -26,13 +26,19 @@ namespace Billiards.Web.Pages.Management.Tournaments
         public class InputModel
         {
             [Required]
+            [StringLength(150, MinimumLength = 2)]
             public string Name { get; set; } = string.Empty;
             
             [Required]
+            [EnumDataType(typeof(SponsorTier))]
             public SponsorTier Tier { get; set; }
             
+            [Url]
+            [StringLength(2048)]
             public string? LogoUrl { get; set; }
             
+            [Url]
+            [StringLength(2048)]
             public string? WebsiteUrl { get; set; }
         }
 
@@ -55,6 +61,9 @@ namespace Billiards.Web.Pages.Management.Tournaments
             var tournament = await _context.Tournaments.FindAsync(id);
             if (tournament == null) return NotFound();
 
+            ValidateHttpUrl(nameof(Input.LogoUrl), Input.LogoUrl);
+            ValidateHttpUrl(nameof(Input.WebsiteUrl), Input.WebsiteUrl);
+
             if (!ModelState.IsValid)
             {
                 TempData["ErrorMessage"] = "Vui lòng nhập đầy đủ thông tin nhà tài trợ.";
@@ -75,6 +84,17 @@ namespace Billiards.Web.Pages.Management.Tournaments
 
             TempData["SuccessMessage"] = "Thêm nhà tài trợ thành công.";
             return RedirectToPage(new { id });
+        }
+
+        private void ValidateHttpUrl(string propertyName, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+                (!uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
+                 !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+            {
+                ModelState.AddModelError($"Input.{propertyName}", "URL chỉ được sử dụng giao thức HTTP hoặc HTTPS.");
+            }
         }
 
         public async Task<IActionResult> OnPostRemoveSponsorAsync(int id, int sponsorId)

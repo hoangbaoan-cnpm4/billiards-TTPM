@@ -24,25 +24,27 @@ namespace Billiards.Web.Pages.Account
         public class InputModel
         {
             [Required(ErrorMessage = "Tên đăng nhập không được để trống")]
+            [StringLength(50, MinimumLength = 3)]
             public string Username { get; set; } = string.Empty;
 
             [Required(ErrorMessage = "Mật khẩu không được để trống")]
+            [StringLength(100, MinimumLength = 1)]
             [DataType(DataType.Password)]
             public string Password { get; set; } = string.Empty;
         }
 
-        public void OnGet(string returnUrl = null)
+        public void OnGet(string? returnUrl = null)
         {
             ReturnUrl = returnUrl ?? Url.Content("~/management");
         }
 
-        public async Task<IActionResult> OnPostAsync(string returnUrl = null)
+        public async Task<IActionResult> OnPostAsync(string? returnUrl = null)
         {
             returnUrl ??= Url.Content("~/management");
 
             if (ModelState.IsValid)
             {
-                var result = await _signInManager.PasswordSignInAsync(Input.Username, Input.Password, isPersistent: true, lockoutOnFailure: true);
+                var result = await _signInManager.PasswordSignInAsync(Input.Username, Input.Password, isPersistent: false, lockoutOnFailure: true);
                 if (result.Succeeded)
                 {
                     return LocalRedirect(returnUrl);

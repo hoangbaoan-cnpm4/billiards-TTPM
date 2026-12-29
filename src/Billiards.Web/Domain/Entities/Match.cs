@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using Billiards.Web.Domain.Enums;
 
@@ -27,6 +28,23 @@ namespace Billiards.Web.Domain.Entities
         
         public int Player1Score { get; set; }
         public int Player2Score { get; set; }
+
+        // Player scores are the official/display scores (handicap + actual racks).
+        // Actual rack counters are derived from MatchRacks and are the only scores
+        // used by the rating system.
+        public int Player1ActualRacks { get; set; }
+        public int Player2ActualRacks { get; set; }
+
+        public int Player1HandicapRacks { get; set; }
+        public int Player2HandicapRacks { get; set; }
+
+        // Immutable rules snapshot. Stage changes must not alter an existing match.
+        public int RaceTo { get; set; }
+        public bool WinByTwo { get; set; }
+        public int MaxRace { get; set; }
+        public BreakRule BreakRule { get; set; } = BreakRule.WinnerBreaks;
+        public string RulesSnapshotVersion { get; set; } = string.Empty;
+        public bool HandicapSnapshotApplied { get; set; }
         
         public int Player1BreakAndRun { get; set; }
         public int Player2BreakAndRun { get; set; }
@@ -39,12 +57,6 @@ namespace Billiards.Web.Domain.Entities
         
         public int? TableId { get; set; }
         public string? TableName { get; set; }
-        
-        public int? HandicapA { get; set; }
-        public int? HandicapB { get; set; }
-        
-        public int? Player1Handicap { get; set; }
-        public int? Player2Handicap { get; set; }
         
         public MatchStatus Status { get; set; } = MatchStatus.Scheduled;
         
@@ -68,5 +80,7 @@ namespace Billiards.Web.Domain.Entities
         
         [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
         public int Version { get; set; } = 1;
+
+        public ICollection<MatchRack> Racks { get; set; } = new List<MatchRack>();
     }
 }

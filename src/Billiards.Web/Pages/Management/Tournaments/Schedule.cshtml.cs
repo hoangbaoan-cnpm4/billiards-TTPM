@@ -8,18 +8,24 @@ using Microsoft.EntityFrameworkCore;
 using Billiards.Web.Data;
 using Billiards.Web.Domain.Entities;
 using Billiards.Web.Domain.Enums;
-using Microsoft.AspNetCore.Authorization;
+using Billiards.Web.Services;
 
 namespace Billiards.Web.Pages.Management.Tournaments
 {
-    // [Authorize(Roles = "Admin,Organizer")]
     public class ScheduleModel : PageModel
     {
         private readonly AppDbContext _context;
+        private readonly IScheduleService _scheduleService;
+        private readonly TournamentTimeZone _tournamentTimeZone;
 
-        public ScheduleModel(AppDbContext context)
+        public ScheduleModel(
+            AppDbContext context,
+            IScheduleService scheduleService,
+            TournamentTimeZone tournamentTimeZone)
         {
             _context = context;
+            _scheduleService = scheduleService;
+            _tournamentTimeZone = tournamentTimeZone;
         }
 
         public Tournament Tournament { get; set; } = null!;
@@ -52,7 +58,9 @@ namespace Billiards.Web.Pages.Management.Tournaments
             // Populate dictionaries for the form
             foreach (var m in Matches)
             {
-                ScheduledTimes[m.Id] = m.ScheduledTimeUtc?.ToLocalTime();
+                ScheduledTimes[m.Id] = m.ScheduledTimeUtc.HasValue
+                    ? _tournamentTimeZone.ToLocal(m.ScheduledTimeUtc.Value)
+                    : null;
                 TableNames[m.Id] = m.TableName ?? "";
             }
 
@@ -64,8 +72,8 @@ namespace Billiards.Web.Pages.Management.Tournaments
             Matches = await _context.Matches
                 .Include(m => m.Stage)
                 .Include(m => m.Group)
-                .Include(m => m.Player1).ThenInclude(p => p.Members).ThenInclude(m => m.Athlete)
-                .Include(m => m.Player2).ThenInclude(p => p.Members).ThenInclude(m => m.Athlete)
+                .Include(m => m.Player1!).ThenInclude(p => p.Members).ThenInclude(m => m.Athlete)
+                .Include(m => m.Player2!).ThenInclude(p => p.Members).ThenInclude(m => m.Athlete)
                 .Where(m => m.TournamentId == tournamentId)
                 .OrderBy(m => m.Stage.Sequence)
                 .ThenBy(m => m.Id)
@@ -74,22 +82,35 @@ namespace Billiards.Web.Pages.Management.Tournaments
 
         public async Task<IActionResult> OnPostSaveManualAsync(int id)
         {
-            var matches = await _context.Matches.Where(m => m.TournamentId == id).ToListAsync();
-            
-            foreach (var m in matches)
+            var matches = await _context.Matches
+                .AsNoTracking()
+                .Where(match => match.TournamentId == id)
+                .ToListAsync();
+            List<MatchScheduleUpdate> updates;
+            try
             {
-                if (ScheduledTimes.TryGetValue(m.Id, out var localTime))
-                {
-                    m.ScheduledTimeUtc = localTime?.ToUniversalTime();
-                }
-                
-                if (TableNames.TryGetValue(m.Id, out var tableName))
-                {
-                    m.TableName = string.IsNullOrWhiteSpace(tableName) ? null : tableName.Trim();
-                }
+                updates = matches.Select(match => new MatchScheduleUpdate(
+                    match.Id,
+                    ScheduledTimes.TryGetValue(match.Id, out var localTime)
+                        ? localTime.HasValue
+                            ? _tournamentTimeZone.ToUtc(localTime.Value)
+                            : null
+                        : match.ScheduledTimeUtc,
+                    TableNames.TryGetValue(match.Id, out var tableName)
+                        ? tableName
+                        : match.TableName)).ToList();
             }
-
-            await _context.SaveChangesAsync();
+            catch (ArgumentException exception)
+            {
+                TempData["ErrorMessage"] = exception.Message;
+                return RedirectToPage(new { id });
+            }
+            var conflicts = await _scheduleService.ApplyAsync(id, updates);
+            if (conflicts.Count > 0)
+            {
+                TempData["ErrorMessage"] = string.Join(" ", conflicts.Take(5).Select(conflict => conflict.Message));
+                return RedirectToPage(new { id });
+            }
             TempData["SuccessMessage"] = "Đã lưu lịch thi đấu thủ công thành công!";
             return RedirectToPage(new { id });
         }
@@ -97,6 +118,7 @@ namespace Billiards.Web.Pages.Management.Tournaments
         public async Task<IActionResult> OnPostAutoScheduleAsync(int id)
         {
             var matches = await _context.Matches
+                .AsNoTracking()
                 .Include(m => m.Stage)
                 .Where(m => m.TournamentId == id)
                 .OrderBy(m => m.Stage.Sequence)
@@ -147,15 +169,20 @@ namespace Billiards.Web.Pages.Management.Tournaments
                     
                     foreach (var m in stageGroup)
                     {
-                        int p1Id = m.Player1Id ?? -1;
-                        int p2Id = m.Player2Id ?? -2; // Dummy ID if null to avoid collision
+                        var participantIds = new[] { m.Player1Id, m.Player2Id }
+                            .Where(id => id.HasValue)
+                            .Select(id => id!.Value)
+                            .Distinct()
+                            .ToList();
+                        var round = participantIds
+                            .Select(participantId => entrantMatchCounts.GetValueOrDefault(participantId) + 1)
+                            .DefaultIfEmpty(1)
+                            .Max();
 
-                        int r1 = entrantMatchCounts.ContainsKey(p1Id) ? entrantMatchCounts[p1Id] + 1 : 1;
-                        int r2 = entrantMatchCounts.ContainsKey(p2Id) ? entrantMatchCounts[p2Id] + 1 : 1;
-                        int round = Math.Max(r1, r2);
-
-                        entrantMatchCounts[p1Id] = round;
-                        entrantMatchCounts[p2Id] = round;
+                        foreach (var participantId in participantIds)
+                        {
+                            entrantMatchCounts[participantId] = round;
+                        }
                         
                         if (!roundMatches.ContainsKey(round)) roundMatches[round] = new List<Match>();
                         roundMatches[round].Add(m);
@@ -168,7 +195,7 @@ namespace Billiards.Web.Pages.Management.Tournaments
                         currentGlobalRound++;
                         if (roundMatches.ContainsKey(r))
                         {
-                            var utcTime = currentDate.Add(AutoStartTime).ToUniversalTime();
+                            var utcTime = _tournamentTimeZone.ToUtc(currentDate.Add(AutoStartTime));
                             
                             foreach (var m in roundMatches[r])
                             {
@@ -213,8 +240,8 @@ namespace Billiards.Web.Pages.Management.Tournaments
                             if (key.StartsWith("W-")) typeWeight = 1;
                             else if (key.StartsWith("L-")) typeWeight = 2;
                         }
-                        else if (key == "3RD") typeWeight = 4;
-                        else if (key == "GF") typeWeight = 3;
+                        else if (key == "GF") return 10_000;
+                        else if (key == "3RD") return 10_001;
                         
                         return (roundNum * 10) + typeWeight;
                     }).ToList();
@@ -222,7 +249,7 @@ namespace Billiards.Web.Pages.Management.Tournaments
                     foreach (var g in orderedGroups)
                     {
                         currentGlobalRound++;
-                        var utcTime = currentDate.Add(AutoStartTime).ToUniversalTime();
+                        var utcTime = _tournamentTimeZone.ToUtc(currentDate.Add(AutoStartTime));
                         
                         foreach (var m in g)
                         {
@@ -233,9 +260,20 @@ namespace Billiards.Web.Pages.Management.Tournaments
                 }
             }
 
-            await _context.SaveChangesAsync();
+            var updates = matches.Select(match => new MatchScheduleUpdate(
+                match.Id,
+                match.ScheduledTimeUtc,
+                match.TableName));
+            var conflicts = await _scheduleService.ApplyAsync(id, updates);
+            if (conflicts.Count > 0)
+            {
+                TempData["ErrorMessage"] = string.Join(" ", conflicts.Take(5).Select(conflict => conflict.Message));
+                return RedirectToPage(new { id });
+            }
             TempData["SuccessMessage"] = $"Đã xếp lịch tự động thành công cho {matches.Count} trận đấu trong {currentGlobalRound} ngày!";
             return RedirectToPage(new { id });
         }
+
+        public DateTime ToTournamentLocal(DateTime utc) => _tournamentTimeZone.ToLocal(utc);
     }
 }

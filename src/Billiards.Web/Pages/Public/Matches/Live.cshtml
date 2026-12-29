@@ -5,30 +5,32 @@
     ViewData["Title"] = "Live Score - " + Model.Match.BracketNode;
 }
 
-<div id="liveScoreContainer" class="relative min-h-[calc(100vh-80px)] w-full flex flex-col items-center justify-center -mt-6 py-8 px-4 transition-all duration-500 bg-[var(--bg-main)] text-[var(--text-main)] md:rounded-3xl overflow-hidden">
+<div id="liveScoreContainer" class="relative min-h-[calc(100vh-80px)] w-full flex flex-col items-center justify-center -mt-6 py-8 px-3 sm:px-4 transition-all duration-500 bg-[var(--bg-main)] text-[var(--text-main)] md:rounded-3xl overflow-x-hidden">
     <!-- Background Decor Elements -->
-    <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 blur-[120px] rounded-full pointer-events-none z-0"></div>
-    <div class="absolute bottom-0 left-0 w-[500px] h-[500px] bg-secondary/5 blur-[120px] rounded-full pointer-events-none z-0"></div>
+    <div class="absolute inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 blur-[120px] rounded-full"></div>
+        <div class="absolute bottom-0 left-0 w-[500px] h-[500px] bg-secondary/5 blur-[120px] rounded-full"></div>
+    </div>
 
     <!-- Fullscreen Button -->
-    <div class="absolute top-6 right-6 z-50">
-        <button type="button" onclick="toggleFullscreen()" class="w-12 h-12 flex items-center justify-center bg-[var(--card-bg)] hover:bg-gray-100 dark:hover:bg-gray-800 border border-[var(--card-border)] rounded-full text-[var(--text-main)] transition-colors shadow-sm" title="Toàn màn hình">
+    <div class="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
+        <button type="button" data-toggle-fullscreen class="w-12 h-12 flex items-center justify-center bg-[var(--card-bg)] hover:bg-gray-100 dark:hover:bg-gray-800 border border-[var(--card-border)] rounded-full text-[var(--text-main)] transition-colors shadow-sm" title="Toàn màn hình">
             <i id="fullscreenIcon" class="bi bi-arrows-fullscreen text-xl"></i>
         </button>
     </div>
 
     <div class="relative z-10 w-full max-w-7xl mx-auto flex flex-col items-center flex-grow justify-center">
         <!-- Tournament Info -->
-        <div class="text-center mb-8 md:mb-12">
-            <h2 class="text-3xl md:text-5xl font-black text-primary mb-4 drop-shadow-sm">@Model.Tournament.Name</h2>
-            <h5 class="text-lg md:text-xl font-medium text-[var(--text-main)] opacity-80 mb-6 flex items-center justify-center gap-3">
+        <div class="text-center mb-8 md:mb-12 w-full px-10 sm:px-14">
+            <h2 class="text-2xl sm:text-3xl lg:text-5xl font-black text-primary mb-4 drop-shadow-sm break-words">@Model.Tournament.Name</h2>
+            <h5 class="text-base sm:text-lg md:text-xl font-medium text-[var(--text-main)] opacity-80 mb-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                 <span class="bg-[var(--card-bg)] px-4 py-1.5 rounded-full border border-[var(--card-border)] shadow-sm">Vòng: <strong>@Model.Match.Stage.Name</strong></span>
                 <span class="bg-[var(--card-bg)] px-4 py-1.5 rounded-full border border-[var(--card-border)] shadow-sm">Trận: <strong>@Model.Match.BracketNode</strong></span>
                 <span id="liveTableBadge" class="bg-primary/10 text-primary border border-primary/20 px-4 py-1.5 rounded-full shadow-sm @(string.IsNullOrEmpty(Model.Match.TableName) ? "hidden" : "")">
                     <i class="bi bi-display mr-1"></i> <strong id="tableNameText">@Model.Match.TableName</strong>
                 </span>
             </h5>
-            <div class="flex justify-center items-center gap-3">
+            <div class="flex flex-wrap justify-center items-center gap-3">
                 <span class="inline-flex items-center px-6 py-2 rounded-full text-base font-black bg-red-500 text-white shadow-md animate-pulse border border-red-600" id="liveBadge" style="display: none;">
                     <span class="w-2.5 h-2.5 rounded-full bg-white me-2"></span> LIVE
                 </span>
@@ -38,23 +40,30 @@
             </div>
         </div>
 
-        <div class="w-full flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16">
+        <div class="w-full flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-10 xl:gap-16">
             <!-- Player 1 -->
-            <div class="flex-1 w-full flex flex-col items-center">
-                <h3 class="text-3xl md:text-5xl font-black mb-2 truncate max-w-full text-center" id="p1Name">@(Model.Match.Player1?.Athlete?.DisplayName ?? "Chưa xác định")</h3>
-                <p class="text-lg font-bold text-primary mb-6 text-center opacity-80">Hạng @(Model.Match.Player1?.FinalTier)</p>
-                <div class="w-full aspect-[4/3] max-w-[400px] flex items-center justify-center bg-[var(--card-bg)] border-t-8 border-primary rounded-3xl shadow-xl transition-transform duration-300 transform hover:scale-105 relative overflow-hidden group">
+            <div class="flex-1 w-full min-w-0 flex flex-col items-center">
+                <h3 class="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-black mb-2 max-w-full text-center break-words px-2" id="p1Name">@(Model.Match.Player1?.DisplayName ?? "Chưa xác định")</h3>
+                @if (Model.Match.Player1?.FinalTier is int player1Tier)
+                {
+                    <p class="text-lg font-bold text-primary mb-6 text-center opacity-80">Hạng @player1Tier</p>
+                }
+                else
+                {
+                    <p class="mb-6"></p>
+                }
+                <div class="w-full aspect-[4/3] max-w-[min(100%,22rem)] lg:max-w-[400px] flex items-center justify-center bg-[var(--card-bg)] border-t-8 border-primary rounded-3xl shadow-xl transition-transform duration-300 transform hover:scale-105 relative overflow-hidden group">
                     <div class="absolute inset-0 bg-gradient-to-t from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                    <div class="text-[clamp(6rem,18vw,16rem)] font-black text-[var(--text-main)] drop-shadow-sm leading-none score-number" id="p1Score">
+                    <div class="text-[clamp(4.5rem,16vw,12rem)] font-black text-[var(--text-main)] drop-shadow-sm leading-none score-number" id="p1Score">
                         @Model.Match.Player1Score
                     </div>
                 </div>
-                <div class="mt-8 flex gap-6 text-center">
-                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-32 shadow-sm">
+                <div class="mt-8 flex flex-wrap justify-center gap-4 sm:gap-6 text-center">
+                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-28 sm:w-32 shadow-sm">
                         <div class="text-xs font-black opacity-60 uppercase tracking-wider mb-2">Break & Run</div>
                         <div class="text-3xl font-black text-primary" id="p1BrLive">@Model.Match.Player1BreakAndRun</div>
                     </div>
-                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-32 shadow-sm">
+                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-28 sm:w-32 shadow-sm">
                         <div class="text-xs font-black opacity-60 uppercase tracking-wider mb-2">Timeout</div>
                         <div class="text-3xl font-black text-primary" id="p1ToLive">@Model.Match.Player1Timeouts</div>
                     </div>
@@ -62,34 +71,41 @@
             </div>
 
             <!-- VS -->
-            <div class="flex flex-col justify-center items-center shrink-0 my-8 md:my-0">
+            <div class="flex flex-col justify-center items-center shrink-0 my-2 lg:my-0">
                 <div class="w-20 h-20 rounded-full bg-[var(--card-bg)] border-2 border-[var(--card-border)] flex items-center justify-center mb-4 shadow-md">
                     <span class="text-3xl font-black italic opacity-30">VS</span>
                 </div>
-                @if(Model.Match.Stage.Race > 0)
+                @if(Model.Match.RaceTo > 0)
                 {
                     <div class="text-sm font-black text-white uppercase tracking-widest bg-primary px-6 py-2 rounded-full shadow-md">
-                        Chạm @Model.Match.Stage.Race
+                        Chạm @Model.Match.RaceTo
                     </div>
                 }
             </div>
 
             <!-- Player 2 -->
-            <div class="flex-1 w-full flex flex-col items-center">
-                <h3 class="text-3xl md:text-5xl font-black mb-2 truncate max-w-full text-center" id="p2Name">@(Model.Match.Player2?.Athlete?.DisplayName ?? "Chưa xác định")</h3>
-                <p class="text-lg font-bold text-secondary mb-6 text-center opacity-80">Hạng @(Model.Match.Player2?.FinalTier)</p>
-                <div class="w-full aspect-[4/3] max-w-[400px] flex items-center justify-center bg-[var(--card-bg)] border-t-8 border-secondary rounded-3xl shadow-xl transition-transform duration-300 transform hover:scale-105 relative overflow-hidden group">
+            <div class="flex-1 w-full min-w-0 flex flex-col items-center">
+                <h3 class="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-black mb-2 max-w-full text-center break-words px-2" id="p2Name">@(Model.Match.Player2?.DisplayName ?? "Chưa xác định")</h3>
+                @if (Model.Match.Player2?.FinalTier is int player2Tier)
+                {
+                    <p class="text-lg font-bold text-secondary mb-6 text-center opacity-80">Hạng @player2Tier</p>
+                }
+                else
+                {
+                    <p class="mb-6"></p>
+                }
+                <div class="w-full aspect-[4/3] max-w-[min(100%,22rem)] lg:max-w-[400px] flex items-center justify-center bg-[var(--card-bg)] border-t-8 border-secondary rounded-3xl shadow-xl transition-transform duration-300 transform hover:scale-105 relative overflow-hidden group">
                     <div class="absolute inset-0 bg-gradient-to-t from-secondary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                    <div class="text-[clamp(6rem,18vw,16rem)] font-black text-[var(--text-main)] drop-shadow-sm leading-none score-number" id="p2Score">
+                    <div class="text-[clamp(4.5rem,16vw,12rem)] font-black text-[var(--text-main)] drop-shadow-sm leading-none score-number" id="p2Score">
                         @Model.Match.Player2Score
                     </div>
                 </div>
-                <div class="mt-8 flex gap-6 text-center">
-                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-32 shadow-sm">
+                <div class="mt-8 flex flex-wrap justify-center gap-4 sm:gap-6 text-center">
+                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-28 sm:w-32 shadow-sm">
                         <div class="text-xs font-black opacity-60 uppercase tracking-wider mb-2">Break & Run</div>
                         <div class="text-3xl font-black text-secondary" id="p2BrLive">@Model.Match.Player2BreakAndRun</div>
                     </div>
-                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-32 shadow-sm">
+                    <div class="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 w-28 sm:w-32 shadow-sm">
                         <div class="text-xs font-black opacity-60 uppercase tracking-wider mb-2">Timeout</div>
                         <div class="text-3xl font-black text-secondary" id="p2ToLive">@Model.Match.Player2Timeouts</div>
                     </div>
@@ -109,8 +125,8 @@
             animation: bounceScore 0.5s ease;
         }
     </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
-    <script>
+    <script src="~/lib/vendor/signalr/signalr.min.js"></script>
+    <script nonce="@ViewContext.HttpContext.GetCspNonce()">
         function toggleFullscreen() {
             var elem = document.documentElement;
             var icon = document.getElementById('fullscreenIcon');

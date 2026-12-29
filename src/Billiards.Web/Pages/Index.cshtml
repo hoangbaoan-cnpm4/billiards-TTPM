@@ -59,11 +59,11 @@
                             
                             <div class="space-y-2 relative z-10 my-3">
                                 <div class="flex justify-between items-center">
-                                    <span class="font-bold text-gray-800 dark:text-gray-200 truncate pr-2">@(match.Player1?.Athlete?.DisplayName ?? "TBD")</span>
+                                    <span class="font-bold text-gray-800 dark:text-gray-200 truncate pr-2">@(match.Player1?.DisplayName ?? "TBD")</span>
                                     <span class="font-black text-xl text-red-600 dark:text-red-400 font-mono">@match.Player1Score</span>
                                 </div>
                                 <div class="flex justify-between items-center">
-                                    <span class="font-bold text-gray-800 dark:text-gray-200 truncate pr-2">@(match.Player2?.Athlete?.DisplayName ?? "TBD")</span>
+                                    <span class="font-bold text-gray-800 dark:text-gray-200 truncate pr-2">@(match.Player2?.DisplayName ?? "TBD")</span>
                                     <span class="font-black text-xl text-red-600 dark:text-red-400 font-mono">@match.Player2Score</span>
                                 </div>
                             </div>
@@ -92,7 +92,7 @@
                 <div class="flex flex-col gap-4">
                     @foreach (var t in Model.OpenRegistrationTournaments)
                     {
-                        <div class="group bg-white/50 dark:bg-slate-800/50 rounded-xl p-6 border-l-4 border-[var(--color-tertiary)] hover:bg-white/80 dark:hover:bg-slate-700/80 transition-colors cursor-pointer shadow-sm" onclick="window.location.href='/tournaments/@t.Slug/register'">
+                        <div class="group bg-white/50 dark:bg-slate-800/50 rounded-xl p-6 border-l-4 border-[var(--color-tertiary)] hover:bg-white/80 dark:hover:bg-slate-700/80 transition-colors cursor-pointer shadow-sm" data-navigate-url="/tournaments/@t.Slug/register">
                             <div class="flex flex-col md:flex-row justify-between gap-6">
                                 <div class="flex-grow">
                                     <h3 class="text-xl font-bold mb-2 group-hover:text-[var(--color-primary)] dark:group-hover:text-[var(--color-tertiary)] transition-colors">@t.Name</h3>
@@ -103,7 +103,7 @@
                                     <p class="text-gray-500 dark:text-gray-400 text-sm m-0">Hãy nhanh tay đăng ký để giành vị trí cao nhất trên bảng xếp hạng hệ thống. Vui lòng đọc kỹ thể lệ trước khi đăng ký.</p>
                                 </div>
                                 <div class="flex items-center">
-                                    <a href="/tournaments/@t.Slug/register" class="bg-[var(--color-secondary)] hover:bg-[var(--color-tertiary)] text-white dark:text-gray-900 rounded-full px-6 py-2.5 font-bold shadow-md transition-colors flex items-center gap-2 whitespace-nowrap" onclick="event.stopPropagation();">
+                                    <a href="/tournaments/@t.Slug/register" class="bg-[var(--color-secondary)] hover:bg-[var(--color-tertiary)] text-white dark:text-gray-900 rounded-full px-6 py-2.5 font-bold shadow-md transition-colors flex items-center gap-2 whitespace-nowrap" data-stop-propagation>
                                         Đăng ký ngay <i class="bi bi-arrow-right"></i>
                                     </a>
                                 </div>
@@ -177,7 +177,7 @@
                     int rank = 1;
                     foreach (var a in Model.TopAthletes.Take(8))
                     {
-                        <div class="flex justify-between items-center py-2 px-3 rounded-lg hover:bg-[var(--color-neutral)] dark:hover:bg-slate-800 transition-colors cursor-pointer" onclick="window.location.href='/athletes/@a.Id'">
+                        <div class="flex justify-between items-center py-2 px-3 rounded-lg hover:bg-[var(--color-neutral)] dark:hover:bg-slate-800 transition-colors cursor-pointer" data-navigate-url="/athletes/@a.Id">
                             <div class="flex items-center gap-3">
                                 <div class="font-extrabold text-lg w-6 text-center @(rank == 1 ? "text-[var(--color-tertiary)]" : rank == 2 ? "text-gray-400" : rank == 3 ? "text-tertiary dark:text-white" : "text-gray-300 dark:text-gray-600")">
                                     @rank

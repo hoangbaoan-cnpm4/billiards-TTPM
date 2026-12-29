@@ -47,7 +47,7 @@
                     </div>
 
                     <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
-                        <button type="submit" class="inline-flex justify-center items-center gap-2 bg-tertiary text-white dark:text-gray-900 py-2.5 px-6 rounded-xl font-bold shadow-md shadow-amber-500/30 hover:bg-tertiary transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Bạn có chắc chắn muốn gộp 2 hồ sơ này? Lịch sử sẽ được hợp nhất.', true);">
+                        <button type="submit" class="inline-flex justify-center items-center gap-2 bg-tertiary text-white dark:text-gray-900 py-2.5 px-6 rounded-xl font-bold shadow-md shadow-amber-500/30 hover:bg-tertiary transition-colors" data-confirm-message="Bạn có chắc chắn muốn gộp 2 hồ sơ này? Lịch sử sẽ được hợp nhất." data-confirm-danger="true">
                             <i class="bi bi-intersect"></i> Xác nhận Gộp
                         </button>
                         <a asp-page="./Index" class="inline-flex justify-center items-center px-6 py-2.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors">

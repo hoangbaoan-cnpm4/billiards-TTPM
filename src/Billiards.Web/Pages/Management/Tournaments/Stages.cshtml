@@ -11,12 +11,19 @@
         <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-2">Quản lý vòng đấu</h1>
         <div class="text-sm font-medium text-gray-500 dark:text-gray-400">@Model.Tournament.Name</div>
     </div>
-    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+    <a href="/management/tournaments/@Model.Tournament.Id" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" data-history-back>
         Trở về Dashboard
     </a>
 </div>
 
 <partial name="_WorkspaceNav" model="Model.Tournament.Id" />
+
+@if (TempData["ErrorMessage"] is string errorMessage && !string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="mb-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3 font-bold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+        <i class="bi bi-exclamation-triangle-fill mr-2"></i>@errorMessage
+    </div>
+}
 
 @if (!string.IsNullOrEmpty(Model.SmartSuggestion))
 {
@@ -51,7 +58,7 @@
                         </div>
                         <div class="space-y-2">
                             <label asp-for="Input.Race" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Đánh Chạm</label>
-                            <input asp-for="Input.Race" type="number" min="1" placeholder="Ví dụ: 7" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required />
+                            <input asp-for="Input.Race" type="number" min="1" placeholder="Ví dụ: 5" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" required />
                         </div>
                     </div>
 
@@ -59,6 +66,14 @@
                         <label asp-for="Input.BreakRule" class="block text-sm font-bold text-gray-700 dark:text-gray-300">Luật phá bóng</label>
                         <select asp-for="Input.BreakRule" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-slate-800/80 text-gray-900 dark:text-white shadow-sm focus:border-[var(--color-primary)] focus:ring focus:ring-[var(--color-primary)]/20 py-2.5 px-3 transition-colors" asp-items="Html.GetEnumSelectList<BreakRule>()"></select>
                     </div>
+
+                    <label class="flex items-center gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
+                        <input asp-for="Input.UseTournamentHandicapMatrix" type="checkbox" class="w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary" />
+                        <div>
+                            <span class="text-sm font-bold text-gray-900 dark:text-white block">Áp dụng ma trận handicap</span>
+                            <span class="text-xs text-gray-500 dark:text-gray-400">Khóa điểm chấp vào từng trận khi sinh lịch</span>
+                        </div>
+                    </label>
 
                     <div class="grid grid-cols-2 gap-4 items-center">
                         <label class="flex items-center gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-gray-700 rounded-xl h-full">
@@ -181,7 +196,7 @@
                             @if (stage.Type == StageType.SingleElimination || stage.Type == StageType.DoubleElimination)
                             {
                                 <form method="post" asp-page-handler="GenerateKnockout" asp-route-stageId="@stage.Id">
-                                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-primary text-white dark:text-gray-900 rounded-xl font-bold shadow-sm hover:bg-primary transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Sẽ sinh sơ đồ nhánh đấu tự động. Việc này sẽ xóa trắng toàn bộ dữ liệu nếu có của vòng này. Bạn có chắc không?', true);">
+                                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-primary text-white dark:text-gray-900 rounded-xl font-bold shadow-sm hover:bg-primary transition-colors" data-confirm-message="Sẽ sinh sơ đồ nhánh đấu tự động. Việc này sẽ xóa trắng toàn bộ dữ liệu nếu có của vòng này. Bạn có chắc không?" data-confirm-danger="true">
                                         <i class="bi bi-diagram-2 mr-2"></i> Sinh sơ đồ @(stage.Type == StageType.SingleElimination ? "Single Elimination" : "Double Elimination")
                                     </button>
                                 </form>
@@ -189,7 +204,7 @@
                             else if (stage.Type == StageType.SwissSystem)
                             {
                                 <form method="post" asp-page-handler="GenerateSwiss" asp-route-stageId="@stage.Id">
-                                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-primary text-white dark:text-gray-900 rounded-xl font-bold shadow-sm hover:bg-primary transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Hệ thống sẽ dựa vào kết quả hiện tại của VĐV để bốc thăm 2 người cùng điểm (chưa từng gặp) đấu với nhau. Bạn đã chắc chắn vòng trước đã hoàn tất chưa?', true);">
+                                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-primary text-white dark:text-gray-900 rounded-xl font-bold shadow-sm hover:bg-primary transition-colors" data-confirm-message="Hệ thống sẽ dựa vào kết quả hiện tại của VĐV để bốc thăm 2 người cùng điểm (chưa từng gặp) đấu với nhau. Bạn đã chắc chắn vòng trước đã hoàn tất chưa?" data-confirm-danger="true">
                                         <i class="bi bi-diagram-2 mr-2"></i> Bốc thăm vòng tiếp theo (Swiss)
                                     </button>
                                 </form>
@@ -210,7 +225,7 @@
 
                             <div class="flex-grow flex justify-end">
                                 <form method="post" asp-page-handler="DeleteStage" asp-route-stageId="@stage.Id">
-                                    <button type="submit" class="inline-flex items-center px-4 py-2 border border-error text-error rounded-xl font-bold hover:bg-error hover:text-white transition-colors" onclick="event.preventDefault(); window.appConfirm(this, 'Xóa vòng đấu này? Toàn bộ trận đấu đã sinh trong vòng này sẽ bị xóa theo và KHÔNG THỂ khôi phục.', true);">
+                                    <button type="submit" class="inline-flex items-center px-4 py-2 border border-error text-error rounded-xl font-bold hover:bg-error hover:text-white transition-colors" data-confirm-message="Xóa vòng đấu này? Toàn bộ trận đấu đã sinh trong vòng này sẽ bị xóa theo và KHÔNG THỂ khôi phục." data-confirm-danger="true">
                                         Xóa
                                     </button>
                                 </form>

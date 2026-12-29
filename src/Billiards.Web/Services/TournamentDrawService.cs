@@ -12,16 +12,42 @@ namespace Billiards.Web.Services
     public class TournamentDrawService : ITournamentDrawService
     {
         private readonly AppDbContext _context;
+        private readonly IMatchRulesSnapshotService _matchRulesSnapshotService;
+        private readonly IStandingsService _standingsService;
 
-        public TournamentDrawService(AppDbContext context)
+        public TournamentDrawService(
+            AppDbContext context,
+            IMatchRulesSnapshotService matchRulesSnapshotService,
+            IStandingsService standingsService)
         {
             _context = context;
+            _matchRulesSnapshotService = matchRulesSnapshotService;
+            _standingsService = standingsService;
         }
 
         public async Task<List<TournamentGroup>> GenerateGroupsAsync(int stageId, int numberOfGroups, List<TournamentEntrant> entrants)
         {
             var stage = await _context.TournamentStages.FindAsync(stageId);
             if (stage == null) return new List<TournamentGroup>();
+            if (stage.Type is not StageType.RoundRobin and not StageType.GroupToSingleElimination)
+                throw new InvalidOperationException("Vòng đấu không phải thể thức vòng bảng.");
+            if (numberOfGroups <= 0)
+                throw new InvalidOperationException("Số bảng phải lớn hơn 0.");
+            if (entrants.Count < numberOfGroups * 2)
+                throw new InvalidOperationException("Mỗi bảng phải có ít nhất 2 đấu thủ.");
+            if (entrants.Select(entrant => entrant.Id).Distinct().Count() != entrants.Count)
+                throw new InvalidOperationException("Danh sách đấu thủ có phần tử bị trùng.");
+            await EnsureEntrantsBelongToTournamentAsync(stage.TournamentId, entrants);
+
+            var existingGroups = await _context.TournamentGroups
+                .Include(group => group.Members)
+                .Where(group => group.StageId == stageId)
+                .OrderBy(group => group.Name)
+                .ToListAsync();
+            if (existingGroups.Count > 0)
+            {
+                return existingGroups;
+            }
 
             // Sort by Tier asc, then RatingSnapshot desc
             var sortedEntrants = entrants.OrderBy(e => e.FinalTier).ThenByDescending(e => e.RatingSnapshot).ToList();
@@ -80,11 +106,30 @@ namespace Billiards.Web.Services
         {
             var stage = await _context.TournamentStages.FindAsync(stageId);
             if (stage == null) return new List<Match>();
+            if (stage.Type is not StageType.RoundRobin and not StageType.GroupToSingleElimination)
+                throw new InvalidOperationException("Vòng đấu không phải thể thức vòng tròn.");
+
+            var existingMatches = await _context.Matches
+                .Where(match => match.StageId == stageId)
+                .OrderBy(match => match.Id)
+                .ToListAsync();
+            if (existingMatches.Count > 0)
+            {
+                return existingMatches;
+            }
 
             var groups = await _context.TournamentGroups
-                .Include(g => g.Members)
+                .Include(g => g.Members).ThenInclude(member => member.Entrant)
                 .Where(g => g.StageId == stageId)
                 .ToListAsync();
+
+            if (groups.Count == 0)
+                throw new InvalidOperationException("Chưa có bảng đấu để sinh lịch vòng tròn.");
+            if (groups.Any(group => group.Members.Count < 2))
+                throw new InvalidOperationException("Mỗi bảng phải có ít nhất 2 đấu thủ.");
+            var memberIds = groups.SelectMany(group => group.Members).Select(member => member.EntrantId).ToList();
+            if (memberIds.Distinct().Count() != memberIds.Count)
+                throw new InvalidOperationException("Một đấu thủ không thể xuất hiện trong nhiều bảng của cùng vòng đấu.");
 
             var matches = new List<Match>();
 
@@ -135,6 +180,7 @@ namespace Billiards.Web.Services
                 }
             }
 
+            await _matchRulesSnapshotService.ApplyAsync(matches, stage);
             _context.Matches.AddRange(matches);
             await _context.SaveChangesAsync();
 
@@ -145,6 +191,20 @@ namespace Billiards.Web.Services
         {
             var stage = await _context.TournamentStages.FindAsync(stageId);
             if (stage == null || participants.Count < 2) return new List<Match>();
+            if (stage.Type != StageType.League)
+                throw new InvalidOperationException("Vòng đấu không phải thể thức league.");
+            if (participants.Select(participant => participant.Id).Distinct().Count() != participants.Count)
+                throw new InvalidOperationException("Danh sách đấu thủ có phần tử bị trùng.");
+            await EnsureEntrantsBelongToTournamentAsync(stage.TournamentId, participants);
+
+            var existingMatches = await _context.Matches
+                .Where(match => match.StageId == stageId)
+                .OrderBy(match => match.Id)
+                .ToListAsync();
+            if (existingMatches.Count > 0)
+            {
+                return existingMatches;
+            }
 
             var matches = new List<Match>();
             var members = participants.Select(p => new { Id = p.Id }).ToList();
@@ -182,6 +242,7 @@ namespace Billiards.Web.Services
                 members.Insert(1, last);
             }
 
+            await _matchRulesSnapshotService.ApplyAsync(matches, stage);
             _context.Matches.AddRange(matches);
             await _context.SaveChangesAsync();
             return matches;
@@ -191,116 +252,133 @@ namespace Billiards.Web.Services
         {
             var stage = await _context.TournamentStages.FindAsync(stageId);
             if (stage == null) return new List<Match>();
+            if (stage.Type != StageType.SwissSystem)
+                throw new InvalidOperationException("Vòng đấu không phải thể thức Swiss.");
 
-            var entrants = await _context.TournamentEntrants.Where(e => e.TournamentId == stage.TournamentId).ToListAsync();
-            var matches = await _context.Matches.Where(m => m.StageId == stageId).ToListAsync();
+            var entrants = await _context.TournamentEntrants
+                .Where(entrant => entrant.TournamentId == stage.TournamentId)
+                .ToListAsync();
+            if (entrants.Count < 2)
+                throw new InvalidOperationException("Vòng Swiss cần ít nhất 2 đấu thủ.");
 
-            var standings = entrants.Select(e => new 
+            var matches = await _context.Matches
+                .Where(match => match.StageId == stageId)
+                .OrderBy(match => match.Id)
+                .ToListAsync();
+            if (matches.Any(match => ParseSwissRound(match.BracketNode) is null))
+                throw new InvalidOperationException("Vòng Swiss đang chứa trận không có mã vòng hợp lệ.");
+
+            var lastRoundNumber = matches
+                .Select(match => ParseSwissRound(match.BracketNode) ?? 0)
+                .DefaultIfEmpty(0)
+                .Max();
+            if (lastRoundNumber > 0)
             {
-                EntrantId = e.Id,
-                Points = matches.Where(m => m.WinnerId == e.Id).Count(),
-                Opponents = matches.Where(m => m.Player1Id == e.Id && m.Player2Id.HasValue).Select(m => m.Player2Id.Value)
-                            .Union(matches.Where(m => m.Player2Id == e.Id && m.Player1Id.HasValue).Select(m => m.Player1Id.Value)).ToList()
-            }).OrderByDescending(x => x.Points).ToList();
+                var lastRound = matches
+                    .Where(match => ParseSwissRound(match.BracketNode) == lastRoundNumber)
+                    .ToList();
+                if (lastRound.Any(match => !IsFinalResult(match)))
+                    throw new InvalidOperationException("Phải hoàn tất toàn bộ trận của vòng Swiss hiện tại trước khi ghép vòng mới.");
+            }
+
+            var standings = _standingsService.Calculate(stage, entrants, matches).ToList();
+            var roundNum = lastRoundNumber + 1;
+            var previousOpponents = entrants.ToDictionary(entrant => entrant.Id, _ => new HashSet<int>());
+            foreach (var match in matches.Where(match => match.Player1Id.HasValue && match.Player2Id.HasValue))
+            {
+                previousOpponents[match.Player1Id!.Value].Add(match.Player2Id!.Value);
+                previousOpponents[match.Player2Id!.Value].Add(match.Player1Id!.Value);
+            }
 
             var newMatches = new List<Match>();
-            var paired = new HashSet<int>();
-            int roundNum = 1;
-            if (matches.Any()) 
+            var available = standings.Select(standing => standing.Entrant.Id).ToList();
+            if (available.Count % 2 != 0)
             {
-                var lastNode = matches.Last().BracketNode;
-                if (lastNode != null && lastNode.StartsWith("SW-R"))
+                var previousByeEntrants = matches
+                    .Where(match => match.Status == MatchStatus.Walkover &&
+                                    match.Player1Id.HasValue && !match.Player2Id.HasValue)
+                    .Select(match => match.Player1Id!.Value)
+                    .ToHashSet();
+                var byeEntrantId = available
+                    .AsEnumerable()
+                    .Reverse()
+                    .FirstOrDefault(entrantId => !previousByeEntrants.Contains(entrantId));
+                if (byeEntrantId == 0)
                 {
-                    if (int.TryParse(lastNode.Substring(4).Split('-')[0], out int r)) roundNum = r + 1;
-                }
-            }
-            
-            for (int i = 0; i < standings.Count; i++)
-            {
-                if (paired.Contains(standings[i].EntrantId)) continue;
-                
-                int p1 = standings[i].EntrantId;
-                int? p2 = null;
-
-                for (int j = i + 1; j < standings.Count; j++)
-                {
-                    if (!paired.Contains(standings[j].EntrantId) && !standings[i].Opponents.Contains(standings[j].EntrantId))
-                    {
-                        p2 = standings[j].EntrantId;
-                        break;
-                    }
+                    byeEntrantId = available[^1];
                 }
 
-                if (p2.HasValue)
+                available.Remove(byeEntrantId);
+                newMatches.Add(new Match
                 {
-                    paired.Add(p1);
-                    paired.Add(p2.Value);
-                    newMatches.Add(new Match
-                    {
-                        TournamentId = stage.TournamentId,
-                        StageId = stage.Id,
-                        Player1Id = p1,
-                        Player2Id = p2.Value,
-                        Status = MatchStatus.Scheduled,
-                        BracketNode = $"SW-R{roundNum}-M{newMatches.Count + 1}"
-                    });
-                }
-                else
-                {
-                    // Fallback: pair with closest available even if rematch
-                    for (int j = i + 1; j < standings.Count; j++)
-                    {
-                        if (!paired.Contains(standings[j].EntrantId))
-                        {
-                            p2 = standings[j].EntrantId;
-                            break;
-                        }
-                    }
-                    if (p2.HasValue)
-                    {
-                        paired.Add(p1);
-                        paired.Add(p2.Value);
-                        newMatches.Add(new Match
-                        {
-                            TournamentId = stage.TournamentId,
-                            StageId = stage.Id,
-                            Player1Id = p1,
-                            Player2Id = p2.Value,
-                            Status = MatchStatus.Scheduled,
-                            BracketNode = $"SW-R{roundNum}-M{newMatches.Count + 1}"
-                        });
-                    }
-                    else
-                    {
-                        newMatches.Add(new Match
-                        {
-                            TournamentId = stage.TournamentId,
-                            StageId = stage.Id,
-                            Player1Id = p1,
-                            Player2Id = null,
-                            WinnerId = p1,
-                            Status = MatchStatus.Walkover,
-                            BracketNode = $"SW-R{roundNum}-M{newMatches.Count + 1}"
-                        });
-                        paired.Add(p1);
-                    }
-                }
+                    TournamentId = stage.TournamentId,
+                    StageId = stage.Id,
+                    Player1Id = byeEntrantId,
+                    WinnerId = byeEntrantId,
+                    Status = MatchStatus.Walkover,
+                    BracketNode = $"SW-R{roundNum}-M1"
+                });
             }
 
+            while (available.Count > 0)
+            {
+                var player1Id = available[0];
+                available.RemoveAt(0);
+                var opponentIndex = available.FindIndex(opponentId =>
+                    !previousOpponents[player1Id].Contains(opponentId));
+                if (opponentIndex < 0)
+                {
+                    opponentIndex = 0;
+                }
+
+                var player2Id = available[opponentIndex];
+                available.RemoveAt(opponentIndex);
+                newMatches.Add(new Match
+                {
+                    TournamentId = stage.TournamentId,
+                    StageId = stage.Id,
+                    Player1Id = player1Id,
+                    Player2Id = player2Id,
+                    Status = MatchStatus.Scheduled,
+                    BracketNode = $"SW-R{roundNum}-M{newMatches.Count + 1}"
+                });
+            }
+
+            await _matchRulesSnapshotService.ApplyAsync(newMatches, stage);
             _context.Matches.AddRange(newMatches);
             await _context.SaveChangesAsync();
             return newMatches;
         }
 
-        public List<Match> GenerateKnockoutBracket(TournamentStage stage, List<TournamentEntrant> participants)
+        public async Task<List<Match>> GenerateKnockoutBracketAsync(TournamentStage stage, List<TournamentEntrant> participants)
         {
+            if (stage.Type is not StageType.SingleElimination and not StageType.DoubleElimination)
+                throw new InvalidOperationException("Vòng đấu không phải thể thức loại trực tiếp.");
+            if (participants.Count < 2)
+                throw new InvalidOperationException("Vòng loại trực tiếp cần ít nhất 2 đấu thủ.");
+            if (participants.Select(participant => participant.Id).Distinct().Count() != participants.Count)
+                throw new InvalidOperationException("Danh sách đấu thủ có phần tử bị trùng.");
+
+            if (stage.Id > 0)
+            {
+                var persistedStage = await _context.TournamentStages
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.Id == stage.Id);
+                if (persistedStage is null || persistedStage.TournamentId != stage.TournamentId)
+                {
+                    throw new InvalidOperationException("Vòng đấu không thuộc giải được cung cấp.");
+                }
+                await EnsureEntrantsBelongToTournamentAsync(stage.TournamentId, participants);
+            }
+
             if (stage.Type == StageType.DoubleElimination)
             {
-                return GenerateDoubleEliminationBracket(stage, participants);
+                var doubleEliminationMatches = GenerateDoubleEliminationBracket(stage, participants);
+                await _matchRulesSnapshotService.ApplyAsync(doubleEliminationMatches, stage);
+                return doubleEliminationMatches;
             }
 
             var matches = new List<Match>();
-            if (participants.Count < 2) return matches;
 
             int bracketSize = 1;
             while (bracketSize < participants.Count) bracketSize *= 2;
@@ -360,14 +438,7 @@ namespace Billiards.Web.Services
                 round++;
             }
 
-            foreach (var m in matches.Where(x => x.Status == MatchStatus.Walkover && x.WinnerId.HasValue))
-            {
-                if (m.NextMatch != null)
-                {
-                    if (m.IsNextMatchPlayer1) m.NextMatch.Player1Id = m.WinnerId;
-                    else m.NextMatch.Player2Id = m.WinnerId;
-                }
-            }
+            PropagateResolvedByes(matches);
 
             if (stage.HasThirdPlaceMatch && matches.Count >= 3)
             {
@@ -399,6 +470,7 @@ namespace Billiards.Web.Services
                 }
             }
 
+            await _matchRulesSnapshotService.ApplyAsync(matches, stage);
             return matches;
         }
 
@@ -406,6 +478,44 @@ namespace Billiards.Web.Services
         {
             var matches = new List<Match>();
             if (participants.Count < 2) return matches;
+
+            if (participants.Count == 2)
+            {
+                var winnersMatch = new Match
+                {
+                    TournamentId = stage.TournamentId,
+                    StageId = stage.Id,
+                    Player1Id = participants[0].Id,
+                    Player2Id = participants[1].Id,
+                    Status = MatchStatus.Scheduled,
+                    BracketNode = "W-R1-M1"
+                };
+                var twoPlayerGrandFinal1 = new Match
+                {
+                    TournamentId = stage.TournamentId,
+                    StageId = stage.Id,
+                    Status = MatchStatus.Scheduled,
+                    BracketNode = "GF-1"
+                };
+                var twoPlayerGrandFinal2 = new Match
+                {
+                    TournamentId = stage.TournamentId,
+                    StageId = stage.Id,
+                    Status = MatchStatus.Scheduled,
+                    BracketNode = "GF-2"
+                };
+
+                winnersMatch.NextMatch = twoPlayerGrandFinal1;
+                winnersMatch.IsNextMatchPlayer1 = true;
+                winnersMatch.NextLoserMatch = twoPlayerGrandFinal1;
+                winnersMatch.IsNextLoserMatchPlayer1 = false;
+                twoPlayerGrandFinal1.NextMatch = twoPlayerGrandFinal2;
+                twoPlayerGrandFinal1.IsNextMatchPlayer1 = true;
+                twoPlayerGrandFinal1.NextLoserMatch = twoPlayerGrandFinal2;
+                twoPlayerGrandFinal1.IsNextLoserMatchPlayer1 = false;
+
+                return new List<Match> { winnersMatch, twoPlayerGrandFinal1, twoPlayerGrandFinal2 };
+            }
 
             int bracketSize = 1;
             while (bracketSize < participants.Count) bracketSize *= 2;
@@ -594,60 +704,67 @@ namespace Billiards.Web.Services
             grandFinal1.NextMatch = grandFinal2; // LB Winner wins GF-1 => P1 in GF-2
             grandFinal1.IsNextMatchPlayer1 = true;
 
-            foreach (var m in matches.Where(x => x.Status == MatchStatus.Walkover && x.WinnerId.HasValue))
-            {
-                if (m.NextMatch != null)
-                {
-                    if (m.IsNextMatchPlayer1) m.NextMatch.Player1Id = m.WinnerId;
-                    else m.NextMatch.Player2Id = m.WinnerId;
-                }
-                
-                // For Double Elimination, if there's a walkover, the "loser" is null, so we don't need to push null to Loser Bracket,
-                // but just in case, we can push it if needed. However, since the player is null, leaving the LB match empty is correct.
-            }
+            PropagateResolvedByes(matches);
 
             return matches;
         }
 
-        public async Task<List<Match>> GenerateGroupToBracketAsync(int groupStageId, int knockoutStageId, int advancePerGroup, string advanceFormat = null)
+        public async Task<List<Match>> GenerateGroupToBracketAsync(int groupStageId, int knockoutStageId, int advancePerGroup, string? advanceFormat = null)
         {
             var groupStage = await _context.TournamentStages.FindAsync(groupStageId);
             var knockoutStage = await _context.TournamentStages.FindAsync(knockoutStageId);
             
             if (groupStage == null || knockoutStage == null) return new List<Match>();
+            if (groupStage.TournamentId != knockoutStage.TournamentId)
+            {
+                throw new InvalidOperationException("Hai vòng đấu không thuộc cùng một giải.");
+            }
+
+            if (groupStage.Type is not StageType.RoundRobin and not StageType.GroupToSingleElimination)
+                throw new InvalidOperationException("Vòng nguồn không phải vòng bảng.");
+            if (knockoutStage.Type is not StageType.SingleElimination and not StageType.DoubleElimination)
+                throw new InvalidOperationException("Vòng đích không phải vòng loại trực tiếp.");
+            if (advancePerGroup <= 0)
+                throw new InvalidOperationException("Số đấu thủ đi tiếp mỗi bảng phải lớn hơn 0.");
+
+            var existingKnockoutMatches = await _context.Matches
+                .Where(match => match.StageId == knockoutStageId)
+                .OrderBy(match => match.Id)
+                .ToListAsync();
+            if (existingKnockoutMatches.Count > 0)
+            {
+                return existingKnockoutMatches;
+            }
 
             var groups = await _context.TournamentGroups
-                .Include(g => g.Members)
+                .Include(g => g.Members).ThenInclude(member => member.Entrant)
                 .Where(g => g.StageId == groupStageId)
                 .OrderBy(g => g.Name)
                 .ToListAsync();
 
             var matches = await _context.Matches
-                .Where(m => m.StageId == groupStageId && m.Status == MatchStatus.Confirmed)
+                .Where(m => m.StageId == groupStageId &&
+                            (m.Status == MatchStatus.Confirmed ||
+                             m.Status == MatchStatus.Completed ||
+                             m.Status == MatchStatus.Walkover))
                 .ToListAsync();
+            var allGroupMatches = await _context.Matches
+                .Where(match => match.StageId == groupStageId)
+                .ToListAsync();
+            if (allGroupMatches.Count == 0 || allGroupMatches.Any(match => !IsFinalResult(match)))
+                throw new InvalidOperationException("Phải hoàn tất toàn bộ trận vòng bảng trước khi tạo bracket.");
 
-            // Calculate standings
-            var standings = new Dictionary<int, List<GroupMember>>();
-            var allRankings = new List<(GroupMember Member, int GroupIndex, int RankInGroup)>();
+            var standings = new Dictionary<int, IReadOnlyList<StandingEntry>>();
+            var allRankings = new List<(StandingEntry Standing, int GroupIndex, int RankInGroup)>();
 
             for (int i = 0; i < groups.Count; i++)
             {
                 var group = groups[i];
                 var groupMatches = matches.Where(m => m.GroupId == group.Id).ToList();
-                foreach (var member in group.Members)
-                {
-                    var wonMatches = groupMatches.Count(m => m.WinnerId == member.EntrantId);
-                    var rackDiff = groupMatches.Where(m => m.Player1Id == member.EntrantId || m.Player2Id == member.EntrantId)
-                        .Sum(m => m.Player1Id == member.EntrantId ? m.Player1Score - m.Player2Score : m.Player2Score - m.Player1Score);
-                    
-                    member.Points = wonMatches;
-                    member.GamesWon = rackDiff; 
-                }
-
-                var sorted = group.Members
-                    .OrderByDescending(m => m.Points)
-                    .ThenByDescending(m => m.GamesWon)
-                    .ToList();
+                var sorted = _standingsService.Calculate(
+                    groupStage,
+                    group.Members.Select(member => member.Entrant),
+                    groupMatches);
                 
                 standings[group.Id] = sorted;
                 
@@ -659,15 +776,20 @@ namespace Billiards.Web.Services
 
             var advancingEntrants = new List<TournamentEntrant>();
             
-            async Task<TournamentEntrant> GetEntrant(GroupMember m) => m == null ? null : await _context.TournamentEntrants.FindAsync(m.EntrantId);
+            static Task<TournamentEntrant> GetEntrant(StandingEntry? standing) =>
+                standing is null
+                    ? throw new InvalidOperationException("Không đủ đấu thủ đạt thứ hạng theo mẫu đi tiếp đã chọn.")
+                    : Task.FromResult(standing.Entrant);
 
-            List<GroupMember> GetBestFromCrossGroup(int rankInGroup, int count)
+            List<StandingEntry> GetBestFromCrossGroup(int rankInGroup, int count)
             {
                 return allRankings.Where(x => x.RankInGroup == rankInGroup)
-                    .OrderByDescending(x => x.Member.Points)
-                    .ThenByDescending(x => x.Member.GamesWon)
+                    .OrderByDescending(x => x.Standing.Points)
+                    .ThenByDescending(x => x.Standing.Difference)
+                    .ThenByDescending(x => x.Standing.GamesWon)
+                    .ThenBy(x => x.GroupIndex)
                     .Take(count)
-                    .Select(x => x.Member)
+                    .Select(x => x.Standing)
                     .ToList();
             }
 
@@ -787,16 +909,166 @@ namespace Billiards.Web.Services
                 }
             }
             
-            var generatedMatches = GenerateKnockoutBracket(knockoutStage, advancingEntrants);
+            if (advancingEntrants.Count < 2)
+                throw new InvalidOperationException("Cần ít nhất 2 đấu thủ đi tiếp để tạo bracket.");
+            if (advancingEntrants.Select(entrant => entrant.Id).Distinct().Count() != advancingEntrants.Count)
+                throw new InvalidOperationException("Danh sách đấu thủ đi tiếp bị trùng.");
+
+            // The knockout generator pairs the first seed with the last, the second with
+            // the second-to-last, and so on.  For the 3-group templates, arrange the
+            // qualifiers into those slots after applying the no-immediate-rematch rule.
+            // The existing 2- and 4-group templates already have explicit cross-group
+            // pairings, so their established bracket layout is retained.
+            var bracketEntrants = groups.Count == 3 && usedTemplate
+                ? BuildThreeGroupBracketOrder(advancingEntrants, allRankings)
+                : advancingEntrants;
+
+            var generatedMatches = await GenerateKnockoutBracketAsync(knockoutStage, bracketEntrants);
             _context.Matches.AddRange(generatedMatches);
             await _context.SaveChangesAsync();
             return generatedMatches;
+        }
+
+        private static List<TournamentEntrant> BuildThreeGroupBracketOrder(
+            IReadOnlyList<TournamentEntrant> entrants,
+            IReadOnlyList<(StandingEntry Standing, int GroupIndex, int RankInGroup)> rankings)
+        {
+            var seeds = entrants.Select(entrant =>
+            {
+                var ranking = rankings.Single(item => item.Standing.Entrant.Id == entrant.Id);
+                return new GroupBracketSeed(entrant, ranking.Standing, ranking.GroupIndex, ranking.RankInGroup);
+            }).ToList();
+
+            if (seeds.Count == 4)
+            {
+                // Three group winners and one best runner-up.  The runner-up meets the
+                // lowest-ranked eligible group winner; this avoids a repeat of the group
+                // stage without changing who qualified.
+                var runnerUp = seeds.Single(seed => seed.RankInGroup == 2);
+                var winners = seeds.Where(seed => seed.RankInGroup == 1).ToList();
+                var opponent = winners
+                    .Where(seed => seed.GroupIndex != runnerUp.GroupIndex)
+                    .OrderBy(seed => seed, GroupBracketSeedWeakestFirstComparer.Instance)
+                    .FirstOrDefault();
+
+                if (opponent != null)
+                {
+                    var remainingWinners = winners.Where(seed => seed != opponent).ToList();
+                    return ToBracketOrder([
+                        (opponent, runnerUp),
+                        (remainingWinners[0], remainingWinners[1])
+                    ]);
+                }
+            }
+
+            // For the eight-player 3-group template, use the highest available seed
+            // against the lowest eligible seed. Backtracking ensures that all first-round
+            // matches are cross-group whenever a complete cross-group draw exists.
+            var crossGroupPairs = FindPairs(seeds, requireDifferentGroups: true);
+            var pairs = crossGroupPairs ?? FindPairs(seeds, requireDifferentGroups: false);
+            return pairs is null
+                ? entrants.ToList()
+                : ToBracketOrder(pairs);
+        }
+
+        private static List<(GroupBracketSeed Player1, GroupBracketSeed Player2)>? FindPairs(
+            IReadOnlyList<GroupBracketSeed> seeds,
+            bool requireDifferentGroups)
+        {
+            var ordered = seeds.OrderBy(seed => seed, GroupBracketSeedStrongestFirstComparer.Instance).ToList();
+            return FindPairsCore(ordered, requireDifferentGroups);
+        }
+
+        private static List<(GroupBracketSeed Player1, GroupBracketSeed Player2)>? FindPairsCore(
+            IReadOnlyList<GroupBracketSeed> remaining,
+            bool requireDifferentGroups)
+        {
+            if (remaining.Count == 0)
+            {
+                return new List<(GroupBracketSeed Player1, GroupBracketSeed Player2)>();
+            }
+
+            var player1 = remaining[0];
+            var candidates = remaining
+                .Skip(1)
+                .Where(candidate => !requireDifferentGroups || candidate.GroupIndex != player1.GroupIndex)
+                .OrderBy(candidate => candidate, GroupBracketSeedWeakestFirstComparer.Instance);
+
+            foreach (var player2 in candidates)
+            {
+                var next = remaining.Where(seed => seed != player1 && seed != player2).ToList();
+                var followingPairs = FindPairsCore(next, requireDifferentGroups);
+                if (followingPairs is null)
+                {
+                    continue;
+                }
+
+                followingPairs.Insert(0, (player1, player2));
+                return followingPairs;
+            }
+
+            return null;
+        }
+
+        private static List<TournamentEntrant> ToBracketOrder(
+            IReadOnlyList<(GroupBracketSeed Player1, GroupBracketSeed Player2)> pairs)
+        {
+            var slots = new TournamentEntrant[pairs.Count * 2];
+            for (var matchIndex = 0; matchIndex < pairs.Count; matchIndex++)
+            {
+                slots[matchIndex] = pairs[matchIndex].Player1.Entrant;
+                slots[slots.Length - 1 - matchIndex] = pairs[matchIndex].Player2.Entrant;
+            }
+
+            return slots.ToList();
+        }
+
+        private sealed record GroupBracketSeed(
+            TournamentEntrant Entrant,
+            StandingEntry Standing,
+            int GroupIndex,
+            int RankInGroup);
+
+        private sealed class GroupBracketSeedStrongestFirstComparer : IComparer<GroupBracketSeed>
+        {
+            public static readonly GroupBracketSeedStrongestFirstComparer Instance = new();
+
+            public int Compare(GroupBracketSeed? left, GroupBracketSeed? right)
+            {
+                if (ReferenceEquals(left, right)) return 0;
+                if (left is null) return 1;
+                if (right is null) return -1;
+
+                var comparison = left.RankInGroup.CompareTo(right.RankInGroup);
+                if (comparison != 0) return comparison;
+                comparison = right.Standing.Points.CompareTo(left.Standing.Points);
+                if (comparison != 0) return comparison;
+                comparison = right.Standing.Difference.CompareTo(left.Standing.Difference);
+                if (comparison != 0) return comparison;
+                comparison = right.Standing.GamesWon.CompareTo(left.Standing.GamesWon);
+                if (comparison != 0) return comparison;
+                comparison = left.GroupIndex.CompareTo(right.GroupIndex);
+                if (comparison != 0) return comparison;
+                return left.Entrant.Id.CompareTo(right.Entrant.Id);
+            }
+        }
+
+        private sealed class GroupBracketSeedWeakestFirstComparer : IComparer<GroupBracketSeed>
+        {
+            public static readonly GroupBracketSeedWeakestFirstComparer Instance = new();
+
+            public int Compare(GroupBracketSeed? left, GroupBracketSeed? right) =>
+                GroupBracketSeedStrongestFirstComparer.Instance.Compare(right, left);
         }
 
         public async Task<List<TournamentEntrant>> PairRandomDoublesAsync(int tournamentId)
         {
             var tournament = await _context.Tournaments.FindAsync(tournamentId);
             if (tournament == null) return new List<TournamentEntrant>();
+            if (tournament.Format != TournamentFormat.Doubles)
+            {
+                throw new InvalidOperationException("Chỉ giải đấu thể thức đôi mới được phép ghép đôi.");
+            }
 
             var singleEntrants = await _context.TournamentEntrants
                 .Include(e => e.Members).ThenInclude(m => m.Athlete)
@@ -805,12 +1077,25 @@ namespace Billiards.Web.Services
 
             if (!singleEntrants.Any()) return new List<TournamentEntrant>();
 
+            var singleEntrantIds = singleEntrants.Select(entrant => entrant.Id).ToList();
+            var entrantsInUse = await _context.Matches.AnyAsync(match =>
+                    match.TournamentId == tournamentId &&
+                    ((match.Player1Id.HasValue && singleEntrantIds.Contains(match.Player1Id.Value)) ||
+                     (match.Player2Id.HasValue && singleEntrantIds.Contains(match.Player2Id.Value)) ||
+                     (match.WinnerId.HasValue && singleEntrantIds.Contains(match.WinnerId.Value)))) ||
+                await _context.GroupMembers.AnyAsync(member => singleEntrantIds.Contains(member.EntrantId));
+            if (entrantsInUse)
+            {
+                throw new InvalidOperationException("Không thể ghép đôi sau khi entrant đã được dùng trong bảng hoặc trận đấu.");
+            }
+
             var sortedPool = singleEntrants
                 .OrderBy(e => e.FinalTier ?? e.ProposedTier)
                 .ThenByDescending(e => e.RatingSnapshot)
                 .ToList();
 
             var pairedEntrants = new List<TournamentEntrant>();
+            var entrantByAthleteId = new Dictionary<Guid, TournamentEntrant>();
             int i = 0;
             int j = sortedPool.Count - 1;
 
@@ -831,6 +1116,8 @@ namespace Billiards.Web.Services
                 newEntrant.Members.Add(new TournamentEntrantMember { AthleteId = p2.Members.First().AthleteId });
 
                 pairedEntrants.Add(newEntrant);
+                entrantByAthleteId[p1.Members.First().AthleteId] = newEntrant;
+                entrantByAthleteId[p2.Members.First().AthleteId] = newEntrant;
 
                 i++;
                 j--;
@@ -848,13 +1135,189 @@ namespace Billiards.Web.Services
                 };
                 newEntrant.Members.Add(new TournamentEntrantMember { AthleteId = p.Members.First().AthleteId });
                 pairedEntrants.Add(newEntrant);
+                entrantByAthleteId[p.Members.First().AthleteId] = newEntrant;
             }
 
-            _context.TournamentEntrants.RemoveRange(singleEntrants);
-            _context.TournamentEntrants.AddRange(pairedEntrants);
+            await using var transaction = _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync()
+                : null;
+            try
+            {
+                var approvedRequests = await _context.RegistrationRequests
+                    .Where(request => request.TournamentId == tournamentId &&
+                                      request.Status == RegistrationRequestStatus.Approved &&
+                                      request.AthleteId.HasValue &&
+                                      request.EntrantId.HasValue &&
+                                      singleEntrantIds.Contains(request.EntrantId.Value))
+                    .ToListAsync();
+                if (approvedRequests.Count != singleEntrants.Count)
+                {
+                    throw new InvalidOperationException("Danh sách entrant không khớp với các đăng ký đã duyệt.");
+                }
 
-            await _context.SaveChangesAsync();
-            return pairedEntrants;
+                // Remove old membership rows first so the database-level unique athlete
+                // guard remains valid throughout the pairing transaction.
+                _context.TournamentEntrantMembers.RemoveRange(singleEntrants.SelectMany(entrant => entrant.Members));
+                await _context.SaveChangesAsync();
+
+                _context.TournamentEntrants.AddRange(pairedEntrants);
+                await _context.SaveChangesAsync();
+
+                foreach (var request in approvedRequests)
+                {
+                    if (!entrantByAthleteId.TryGetValue(request.AthleteId!.Value, out var pairedEntrant))
+                    {
+                        throw new InvalidOperationException("Không tìm thấy đội mới cho đăng ký đã duyệt.");
+                    }
+                    request.EntrantId = pairedEntrant.Id;
+                    request.Entrant = pairedEntrant;
+                }
+                await _context.SaveChangesAsync();
+
+                _context.TournamentEntrants.RemoveRange(singleEntrants);
+                await _context.SaveChangesAsync();
+                if (transaction is not null) await transaction.CommitAsync();
+                return pairedEntrants;
+            }
+            catch
+            {
+                if (transaction is not null) await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        private static void PropagateResolvedByes(IReadOnlyCollection<Match> matches)
+        {
+            var changed = true;
+            while (changed)
+            {
+                changed = false;
+
+                foreach (var source in matches.Where(IsResolvedBracketSource))
+                {
+                    var winnerId = source.Status == MatchStatus.Cancelled ? null : ResolveWinnerId(source);
+                    var loserId = source.Status == MatchStatus.Cancelled || source.Status == MatchStatus.Walkover
+                        ? null
+                        : ResolveLoserId(source, winnerId);
+
+                    if (source.NextMatch is not null && winnerId.HasValue)
+                    {
+                        changed |= AssignPlayer(source.NextMatch, source.IsNextMatchPlayer1, winnerId.Value);
+                    }
+
+                    if (source.NextLoserMatch is not null && loserId.HasValue)
+                    {
+                        changed |= AssignPlayer(source.NextLoserMatch, source.IsNextLoserMatchPlayer1, loserId.Value);
+                    }
+                }
+
+                foreach (var target in matches.Where(match => match.Status == MatchStatus.Scheduled))
+                {
+                    var player1Resolved = IsTargetSlotResolved(matches, target, player1Slot: true);
+                    var player2Resolved = IsTargetSlotResolved(matches, target, player1Slot: false);
+                    if (!player1Resolved || !player2Resolved)
+                    {
+                        continue;
+                    }
+
+                    if (target.Player1Id.HasValue ^ target.Player2Id.HasValue)
+                    {
+                        target.Status = MatchStatus.Walkover;
+                        target.WinnerId = target.Player1Id ?? target.Player2Id;
+                        changed = true;
+                    }
+                    else if (!target.Player1Id.HasValue && !target.Player2Id.HasValue)
+                    {
+                        target.Status = MatchStatus.Cancelled;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        private static bool IsTargetSlotResolved(
+            IEnumerable<Match> matches,
+            Match target,
+            bool player1Slot)
+        {
+            if (player1Slot ? target.Player1Id.HasValue : target.Player2Id.HasValue)
+            {
+                return true;
+            }
+
+            var sources = matches.Where(source =>
+                    (ReferenceEquals(source.NextMatch, target) && source.IsNextMatchPlayer1 == player1Slot) ||
+                    (ReferenceEquals(source.NextLoserMatch, target) && source.IsNextLoserMatchPlayer1 == player1Slot))
+                .ToList();
+            return sources.Count > 0 && sources.All(IsResolvedBracketSource);
+        }
+
+        private static bool AssignPlayer(Match match, bool player1Slot, int entrantId)
+        {
+            if (player1Slot)
+            {
+                if (match.Player1Id == entrantId) return false;
+                if (match.Player1Id.HasValue)
+                    throw new InvalidOperationException("Nhánh đấu cố gắng ghi hai đấu thủ vào cùng một vị trí.");
+                match.Player1Id = entrantId;
+                return true;
+            }
+
+            if (match.Player2Id == entrantId) return false;
+            if (match.Player2Id.HasValue)
+                throw new InvalidOperationException("Nhánh đấu cố gắng ghi hai đấu thủ vào cùng một vị trí.");
+            match.Player2Id = entrantId;
+            return true;
+        }
+
+        private static bool IsResolvedBracketSource(Match match) =>
+            IsFinalResult(match) || match.Status == MatchStatus.Cancelled;
+
+        private static int? ResolveWinnerId(Match match)
+        {
+            if (match.WinnerId.HasValue) return match.WinnerId;
+            if (match.Player1Score == match.Player2Score) return null;
+            return match.Player1Score > match.Player2Score ? match.Player1Id : match.Player2Id;
+        }
+
+        private static int? ResolveLoserId(Match match, int? winnerId)
+        {
+            if (!winnerId.HasValue) return null;
+            return match.Player1Id == winnerId ? match.Player2Id : match.Player1Id;
+        }
+
+        private async Task EnsureEntrantsBelongToTournamentAsync(
+            int tournamentId,
+            IReadOnlyCollection<TournamentEntrant> entrants)
+        {
+            if (entrants.Any(entrant => entrant.TournamentId != tournamentId))
+            {
+                throw new InvalidOperationException("Danh sách entrant chứa dữ liệu của giải khác.");
+            }
+
+            var entrantIds = entrants.Select(entrant => entrant.Id).Where(id => id > 0).Distinct().ToList();
+            if (entrantIds.Count == 0) return;
+
+            var persistedCount = await _context.TournamentEntrants.CountAsync(entrant =>
+                entrantIds.Contains(entrant.Id) && entrant.TournamentId == tournamentId);
+            if (persistedCount != entrantIds.Count)
+            {
+                throw new InvalidOperationException("Danh sách entrant không thuộc cùng giải với vòng đấu.");
+            }
+        }
+
+        private static bool IsFinalResult(Match match) =>
+            match.Status is MatchStatus.Confirmed or MatchStatus.Completed or MatchStatus.Walkover;
+
+        private static int? ParseSwissRound(string? bracketNode)
+        {
+            if (string.IsNullOrWhiteSpace(bracketNode) || !bracketNode.StartsWith("SW-R", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var roundText = bracketNode[4..].Split('-', 2)[0];
+            return int.TryParse(roundText, out var round) && round > 0 ? round : null;
         }
     }
 }

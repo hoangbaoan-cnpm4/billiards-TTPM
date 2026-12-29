@@ -29,12 +29,18 @@ namespace Billiards.Web.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DisplayName")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("LinkedAthleteId")
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("INTEGER");
@@ -133,7 +139,12 @@ namespace Billiards.Web.Data.Migrations
 
                     b.HasIndex("SearchName");
 
-                    b.ToTable("Athletes");
+                    b.ToTable("Athletes", t =>
+                        {
+                            t.HasCheckConstraint("CK_Athletes_GlobalRating", "\"GlobalRating\" >= 0");
+
+                            t.HasCheckConstraint("CK_Athletes_RatedMatchCount", "\"RatedMatchCount\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.AthleteAlias", b =>
@@ -236,9 +247,17 @@ namespace Billiards.Web.Data.Migrations
 
                     b.HasIndex("EntrantId");
 
-                    b.HasIndex("GroupId");
+                    b.HasIndex("GroupId", "EntrantId")
+                        .IsUnique();
 
-                    b.ToTable("GroupMembers");
+                    b.ToTable("GroupMembers", t =>
+                        {
+                            t.HasCheckConstraint("CK_GroupMembers_GamesLost", "\"GamesLost\" >= 0");
+
+                            t.HasCheckConstraint("CK_GroupMembers_GamesWon", "\"GamesWon\" >= 0");
+
+                            t.HasCheckConstraint("CK_GroupMembers_Rank", "\"Rank\" IS NULL OR \"Rank\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.Match", b =>
@@ -250,16 +269,16 @@ namespace Billiards.Web.Data.Migrations
                     b.Property<string>("BracketNode")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("BreakRule")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("GroupId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("HandicapA")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("HandicapB")
+                    b.Property<bool>("HandicapSnapshotApplied")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsNextLoserMatchPlayer1")
@@ -268,16 +287,22 @@ namespace Billiards.Web.Data.Migrations
                     b.Property<bool>("IsNextMatchPlayer1")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("MaxRace")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("NextLoserMatchId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("NextMatchId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Player1ActualRacks")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Player1BreakAndRun")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("Player1Handicap")
+                    b.Property<int>("Player1HandicapRacks")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Player1HighRun")
@@ -292,10 +317,13 @@ namespace Billiards.Web.Data.Migrations
                     b.Property<int>("Player1Timeouts")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Player2ActualRacks")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Player2BreakAndRun")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("Player2Handicap")
+                    b.Property<int>("Player2HandicapRacks")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Player2HighRun")
@@ -309,6 +337,13 @@ namespace Billiards.Web.Data.Migrations
 
                     b.Property<int>("Player2Timeouts")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int>("RaceTo")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RulesSnapshotVersion")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("ScheduledTimeUtc")
                         .HasColumnType("TEXT");
@@ -335,6 +370,9 @@ namespace Billiards.Web.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("WinByTwo")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("WinnerId")
                         .HasColumnType("INTEGER");
 
@@ -356,7 +394,75 @@ namespace Billiards.Web.Data.Migrations
 
                     b.HasIndex("WinnerId");
 
-                    b.ToTable("Matches");
+                    b.ToTable("Matches", t =>
+                        {
+                            t.HasCheckConstraint("CK_Matches_ActualRacks", "\"Player1ActualRacks\" >= 0 AND \"Player2ActualRacks\" >= 0");
+
+                            t.HasCheckConstraint("CK_Matches_DistinctPlayers", "\"Player1Id\" IS NULL OR \"Player2Id\" IS NULL OR \"Player1Id\" <> \"Player2Id\"");
+
+                            t.HasCheckConstraint("CK_Matches_HandicapRacks", "\"Player1HandicapRacks\" >= 0 AND \"Player2HandicapRacks\" >= 0");
+
+                            t.HasCheckConstraint("CK_Matches_Race", "\"RaceTo\" > 0 AND \"MaxRace\" >= \"RaceTo\"");
+
+                            t.HasCheckConstraint("CK_Matches_Scores", "\"Player1Score\" >= 0 AND \"Player2Score\" >= 0");
+
+                            t.HasCheckConstraint("CK_Matches_Stats", "\"Player1BreakAndRun\" >= 0 AND \"Player2BreakAndRun\" >= 0 AND \"Player1HighRun\" >= 0 AND \"Player2HighRun\" >= 0 AND \"Player1Timeouts\" >= 0 AND \"Player2Timeouts\" >= 0");
+
+                            t.HasCheckConstraint("CK_Matches_Version", "\"Version\" > 0");
+
+                            t.HasCheckConstraint("CK_Matches_WinnerIsPlayer", "\"WinnerId\" IS NULL OR \"WinnerId\" = \"Player1Id\" OR \"WinnerId\" = \"Player2Id\"");
+                        });
+                });
+
+            modelBuilder.Entity("Billiards.Web.Domain.Entities.MatchRack", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("BreakerEntrantId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsVoided")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MatchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("VoidedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VoidedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("WinnerEntrantId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BreakerEntrantId");
+
+                    b.HasIndex("WinnerEntrantId");
+
+                    b.HasIndex("MatchId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("MatchRacks");
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.RatingTransaction", b =>
@@ -398,9 +504,10 @@ namespace Billiards.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AthleteId");
+                    b.HasIndex("AthleteId", "CreatedAtUtc");
 
-                    b.HasIndex("MatchId");
+                    b.HasIndex("MatchId", "AthleteId")
+                        .IsUnique();
 
                     b.ToTable("RatingTransactions");
                 });
@@ -411,8 +518,14 @@ namespace Billiards.Web.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("AthleteId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("EntrantId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("ExistingAthleteId")
                         .HasColumnType("TEXT");
@@ -428,6 +541,7 @@ namespace Billiards.Web.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("TournamentId")
@@ -435,11 +549,24 @@ namespace Billiards.Web.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AthleteId");
+
+                    b.HasIndex("EntrantId");
+
                     b.HasIndex("ExistingAthleteId");
 
-                    b.HasIndex("TournamentId");
+                    b.HasIndex("TournamentId", "AthleteId")
+                        .IsUnique()
+                        .HasFilter("\"AthleteId\" IS NOT NULL");
 
-                    b.ToTable("RegistrationRequests");
+                    b.HasIndex("TournamentId", "ExistingAthleteId")
+                        .IsUnique()
+                        .HasFilter("\"ExistingAthleteId\" IS NOT NULL AND \"Status\" IN (0, 1)");
+
+                    b.ToTable("RegistrationRequests", t =>
+                        {
+                            t.HasCheckConstraint("CK_RegistrationRequests_Resolution", "(\"Status\" = 0 AND \"AthleteId\" IS NULL AND \"EntrantId\" IS NULL) OR (\"Status\" = 1 AND \"AthleteId\" IS NOT NULL AND \"EntrantId\" IS NOT NULL AND \"ReviewedAtUtc\" IS NOT NULL) OR (\"Status\" IN (2, 3) AND \"AthleteId\" IS NULL AND \"EntrantId\" IS NULL AND \"ReviewedAtUtc\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.TierHandicapRule", b =>
@@ -470,7 +597,12 @@ namespace Billiards.Web.Data.Migrations
                     b.HasIndex("StageId", "StrongerTier", "WeakerTier")
                         .IsUnique();
 
-                    b.ToTable("TierHandicapRules");
+                    b.ToTable("TierHandicapRules", t =>
+                        {
+                            t.HasCheckConstraint("CK_TierHandicapRules_Handicap", "\"HandicapRacks\" >= 0");
+
+                            t.HasCheckConstraint("CK_TierHandicapRules_Tiers", "\"StrongerTier\" > 0 AND \"WeakerTier\" > 0 AND \"StrongerTier\" <= \"WeakerTier\"");
+                        });
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.TierThreshold", b =>
@@ -490,9 +622,15 @@ namespace Billiards.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TournamentId");
+                    b.HasIndex("TournamentId", "Tier")
+                        .IsUnique();
 
-                    b.ToTable("TierThresholds");
+                    b.ToTable("TierThresholds", t =>
+                        {
+                            t.HasCheckConstraint("CK_TierThresholds_MinimumRating", "\"MinimumRating\" >= 0");
+
+                            t.HasCheckConstraint("CK_TierThresholds_Tier", "\"Tier\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.Tournament", b =>
@@ -500,6 +638,12 @@ namespace Billiards.Web.Data.Migrations
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("ExpectedEndDate")
                         .HasColumnType("TEXT");
@@ -545,14 +689,26 @@ namespace Billiards.Web.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("StatusBeforeArchive")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("DeletedAtUtc");
 
                     b.HasIndex("Slug")
                         .IsUnique();
 
                     b.HasIndex("Status");
 
-                    b.ToTable("Tournaments");
+                    b.ToTable("Tournaments", t =>
+                        {
+                            t.HasCheckConstraint("CK_Tournaments_MaxParticipants", "\"MaxParticipants\" IS NULL OR \"MaxParticipants\" > 0");
+
+                            t.HasCheckConstraint("CK_Tournaments_NumberOfTiers", "\"NumberOfTiers\" > 0");
+
+                            t.HasCheckConstraint("CK_Tournaments_RegistrationWindow", "\"RegistrationCloseAtUtc\" >= \"RegistrationOpenAtUtc\"");
+                        });
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.TournamentEntrant", b =>
@@ -595,7 +751,16 @@ namespace Billiards.Web.Data.Migrations
 
                     b.HasIndex("TournamentId");
 
-                    b.ToTable("TournamentEntrants");
+                    b.ToTable("TournamentEntrants", t =>
+                        {
+                            t.HasCheckConstraint("CK_TournamentEntrants_FinalTier", "\"FinalTier\" IS NULL OR \"FinalTier\" > 0");
+
+                            t.HasCheckConstraint("CK_TournamentEntrants_ProposedTier", "\"ProposedTier\" IS NULL OR \"ProposedTier\" > 0");
+
+                            t.HasCheckConstraint("CK_TournamentEntrants_RatedMatchCountSnapshot", "\"RatedMatchCountSnapshot\" IS NULL OR \"RatedMatchCountSnapshot\" >= 0");
+
+                            t.HasCheckConstraint("CK_TournamentEntrants_RatingSnapshot", "\"RatingSnapshot\" IS NULL OR \"RatingSnapshot\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.TournamentEntrantMember", b =>
@@ -768,9 +933,23 @@ namespace Billiards.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TournamentId");
+                    b.HasIndex("TournamentId", "Sequence")
+                        .IsUnique();
 
-                    b.ToTable("TournamentStages");
+                    b.ToTable("TournamentStages", t =>
+                        {
+                            t.HasCheckConstraint("CK_TournamentStages_AdvanceCount", "\"ParticipantsToAdvancePerGroup\" IS NULL OR \"ParticipantsToAdvancePerGroup\" > 0");
+
+                            t.HasCheckConstraint("CK_TournamentStages_CycleCount", "\"CycleCount\" > 0");
+
+                            t.HasCheckConstraint("CK_TournamentStages_GroupCount", "\"GroupCount\" IS NULL OR \"GroupCount\" > 0");
+
+                            t.HasCheckConstraint("CK_TournamentStages_MaxRace", "\"MaxRace\" IS NULL OR \"MaxRace\" >= \"Race\"");
+
+                            t.HasCheckConstraint("CK_TournamentStages_Race", "\"Race\" > 0");
+
+                            t.HasCheckConstraint("CK_TournamentStages_Sequence", "\"Sequence\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -990,6 +1169,32 @@ namespace Billiards.Web.Data.Migrations
                     b.Navigation("Winner");
                 });
 
+            modelBuilder.Entity("Billiards.Web.Domain.Entities.MatchRack", b =>
+                {
+                    b.HasOne("Billiards.Web.Domain.Entities.TournamentEntrant", "BreakerEntrant")
+                        .WithMany()
+                        .HasForeignKey("BreakerEntrantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Billiards.Web.Domain.Entities.Match", "Match")
+                        .WithMany("Racks")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Billiards.Web.Domain.Entities.TournamentEntrant", "WinnerEntrant")
+                        .WithMany()
+                        .HasForeignKey("WinnerEntrantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BreakerEntrant");
+
+                    b.Navigation("Match");
+
+                    b.Navigation("WinnerEntrant");
+                });
+
             modelBuilder.Entity("Billiards.Web.Domain.Entities.RatingTransaction", b =>
                 {
                     b.HasOne("Billiards.Web.Domain.Entities.Athlete", "Athlete")
@@ -1011,15 +1216,30 @@ namespace Billiards.Web.Data.Migrations
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.RegistrationRequest", b =>
                 {
+                    b.HasOne("Billiards.Web.Domain.Entities.Athlete", "Athlete")
+                        .WithMany()
+                        .HasForeignKey("AthleteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Billiards.Web.Domain.Entities.TournamentEntrant", "Entrant")
+                        .WithMany()
+                        .HasForeignKey("EntrantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Billiards.Web.Domain.Entities.Athlete", "ExistingAthlete")
                         .WithMany()
-                        .HasForeignKey("ExistingAthleteId");
+                        .HasForeignKey("ExistingAthleteId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Billiards.Web.Domain.Entities.Tournament", "Tournament")
                         .WithMany()
                         .HasForeignKey("TournamentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Athlete");
+
+                    b.Navigation("Entrant");
 
                     b.Navigation("ExistingAthlete");
 
@@ -1183,6 +1403,11 @@ namespace Billiards.Web.Data.Migrations
             modelBuilder.Entity("Billiards.Web.Domain.Entities.Athlete", b =>
                 {
                     b.Navigation("Aliases");
+                });
+
+            modelBuilder.Entity("Billiards.Web.Domain.Entities.Match", b =>
+                {
+                    b.Navigation("Racks");
                 });
 
             modelBuilder.Entity("Billiards.Web.Domain.Entities.Tournament", b =>

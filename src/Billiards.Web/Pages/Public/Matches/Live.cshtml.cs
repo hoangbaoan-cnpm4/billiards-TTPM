@@ -22,8 +22,8 @@ namespace Billiards.Web.Pages.Public.Matches
         public async Task<IActionResult> OnGetAsync(int id)
         {
             var match = await _context.Matches
-                .Include(m => m.Player1).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
-                .Include(m => m.Player2).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .Include(m => m.Player1!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
+                .Include(m => m.Player2!).ThenInclude(p => p.Members).ThenInclude(mem => mem.Athlete)
                 .Include(m => m.Tournament)
                 .Include(m => m.Stage)
                 .FirstOrDefaultAsync(m => m.Id == id);

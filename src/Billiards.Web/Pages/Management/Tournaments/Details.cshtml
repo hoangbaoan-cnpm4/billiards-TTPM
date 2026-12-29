@@ -14,17 +14,33 @@
         </div>
     </div>
     <div class="flex flex-wrap gap-2">
-        <form method="post" asp-page-handler="SeedDummyData" asp-route-id="@Model.Tournament.Id">
-            <button type="submit" class="inline-flex justify-center items-center gap-2 px-4 py-2 border border-error text-error rounded-xl font-bold hover:bg-error/10 dark:hover:bg-error transition-colors" title="Sinh dữ liệu giả cho mục đích Test" onclick="event.preventDefault(); window.appConfirm(this, 'Sẽ tạo 8 Cơ thủ mẫu và đưa thẳng vào giải này để test. Tiếp tục?', false);">
-                <i class="bi bi-magic"></i> Seed Data
-            </button>
-        </form>
-        <a href="/management/tournaments" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" onclick="event.preventDefault(); window.history.length > 1 ? window.history.back() : window.location.href = this.href;">
+        <a href="/management/tournaments" class="inline-flex justify-center items-center px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors" data-history-back>
             Trở về
         </a>
         <a href="/management/tournaments/@Model.Tournament.Id/edit" class="inline-flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-4 py-2 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all">
             <i class="bi bi-pencil-fill"></i> Chỉnh sửa
         </a>
+        @if (User.IsInRole(AppRoles.Admin) && Model.Tournament.Status != TournamentStatus.InProgress)
+        {
+            <div x-data="{ showConfirm: false }">
+                <button type="button" @@click="showConfirm = true" class="inline-flex items-center gap-2 rounded-xl bg-yellow-600 px-4 py-2 font-bold text-white hover:bg-yellow-700">
+                    <i class="bi bi-archive"></i> Lưu trữ giải
+                </button>
+                <div x-show="showConfirm" style="display: none;" class="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 px-4" @@keydown.escape.window="showConfirm = false">
+                    <div class="tactile-card w-full max-w-sm rounded-xl p-6 shadow-xl" @@click.outside="showConfirm = false">
+                        <p class="mb-2 text-lg font-semibold">Xác nhận lưu trữ</p>
+                        <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">Giải đấu sẽ bị lưu trữ và không hiển thị trong danh sách. Bạn có thể khôi phục sau.</p>
+                        <div class="flex justify-end gap-3">
+                            <button type="button" @@click="showConfirm = false" class="rounded-md border px-4 py-2 text-sm">Hủy</button>
+                            <form method="post" asp-page-handler="Archive">
+                                <input type="hidden" name="id" value="@Model.Tournament.Id" />
+                                <button type="submit" class="rounded-md bg-yellow-600 px-4 py-2 text-sm font-bold text-white hover:bg-yellow-700">Xác nhận</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
     </div>
 </div>
 
@@ -118,7 +134,7 @@
             
             <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thời gian đăng ký</dt>
             <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
-                @Model.Tournament.RegistrationOpenAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm") - @Model.Tournament.RegistrationCloseAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                @Model.RegistrationOpenLocal.ToString("dd/MM/yyyy HH:mm") - @Model.RegistrationCloseLocal.ToString("dd/MM/yyyy HH:mm")
             </dd>
             
             <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thể thức thi đấu</dt>
@@ -128,7 +144,7 @@
 
             <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thi đấu dự kiến</dt>
             <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
-                @(Model.Tournament.ExpectedStartDate?.ToString("dd/MM/yyyy") ?? "Chưa rõ") đến @(Model.Tournament.ExpectedEndDate?.ToString("dd/MM/yyyy") ?? "Chưa rõ")
+                @(Model.ExpectedStartLocal?.ToString("dd/MM/yyyy") ?? "Chưa rõ") đến @(Model.ExpectedEndLocal?.ToString("dd/MM/yyyy") ?? "Chưa rõ")
             </dd>
             
             <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Người tham gia</dt>
@@ -163,7 +179,7 @@
             @if (Model.Tournament.Status == TournamentStatus.Draft)
             {
                 <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.RegistrationOpen" class="w-full sm:w-auto">
-                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-primary text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-green-500/30 hover:bg-primary transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Mở đăng ký cho giải đấu này?', false);">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-primary text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-green-500/30 hover:bg-primary transition-all" data-confirm-message="Mở đăng ký cho giải đấu này?" data-confirm-danger="false">
                         <i class="bi bi-door-open"></i> Mở Đăng ký
                     </button>
                 </form>
@@ -171,13 +187,13 @@
             @if (Model.Tournament.Status == TournamentStatus.RegistrationOpen)
             {
                 <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.SetupLocked" class="w-full sm:w-auto">
-                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-secondary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-secondary)]/30 hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Đóng đăng ký và chuyển sang giai đoạn Chốt danh sách / Bốc thăm?', false);">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-secondary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-secondary)]/30 hover:bg-opacity-90 transition-all" data-confirm-message="Đóng đăng ký và chuyển sang giai đoạn Chốt danh sách / Bốc thăm?" data-confirm-danger="false">
                         <i class="bi bi-lock"></i> Đóng Đăng Ký (Setup)
                     </button>
                     <p class="text-xs text-center text-gray-500 mt-2">Chuyển sang giai đoạn chốt danh sách</p>
                 </form>
                 <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.InProgress" class="w-full sm:w-auto">
-                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Bắt đầu khởi tranh giải đấu ngay bây giờ?', false);">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" data-confirm-message="Bắt đầu khởi tranh giải đấu ngay bây giờ?" data-confirm-danger="false">
                         <i class="bi bi-play-circle"></i> Khởi tranh Giải đấu
                     </button>
                     <p class="text-xs text-center text-gray-500 mt-2">Bỏ qua setup, bắt đầu thi đấu ngay</p>
@@ -186,7 +202,7 @@
             @if (Model.Tournament.Status == TournamentStatus.SetupLocked)
             {
                 <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.InProgress" class="w-full sm:w-auto">
-                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Bắt đầu khởi tranh giải đấu ngay bây giờ?', false);">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md shadow-[var(--color-primary)]/30 hover:bg-opacity-90 transition-all" data-confirm-message="Bắt đầu khởi tranh giải đấu ngay bây giờ?" data-confirm-danger="false">
                         <i class="bi bi-play-circle"></i> Khởi tranh Giải đấu
                     </button>
                 </form>
@@ -194,7 +210,7 @@
             @if (Model.Tournament.Status == TournamentStatus.InProgress)
             {
                 <form method="post" asp-page-handler="UpdateStatus" asp-route-id="@Model.Tournament.Id" asp-route-status="@TournamentStatus.Completed" class="w-full sm:w-auto">
-                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-gray-900 text-white dark:bg-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md hover:bg-opacity-90 transition-all" onclick="event.preventDefault(); window.appConfirm(this, 'Xác nhận kết thúc giải đấu? Thao tác này không thể hoàn tác.', true);">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-gray-900 text-white dark:bg-white dark:text-gray-900 px-6 py-3 rounded-xl font-bold shadow-md hover:bg-opacity-90 transition-all" data-confirm-message="Xác nhận kết thúc giải đấu? Thao tác này không thể hoàn tác." data-confirm-danger="true">
                         <i class="bi bi-flag-fill"></i> Bế Mạc Giải đấu
                     </button>
                 </form>

@@ -14,7 +14,7 @@
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
     @foreach (var item in Model.Tournaments)
     {
-        <div class="tactile-card rounded-lg flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-lg transition-all hover:-translate-y-1 cursor-pointer group" onclick="window.location.href='/management/tournaments/@item.Id'">
+        <div class="tactile-card rounded-lg flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-lg transition-all hover:-translate-y-1 cursor-pointer group" data-navigate-url="/management/tournaments/@item.Id">
             <div class="p-6">
                 <div class="flex justify-between items-start mb-4">
                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-gray-300">
@@ -37,10 +37,10 @@
             </div>
             
             <div class="flex gap-2 p-4 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-gray-700">
-                <a href="/management/tournaments/@item.Id" class="flex-grow inline-flex justify-center items-center bg-[var(--color-primary)] text-white dark:text-gray-900 py-2 px-4 rounded-xl font-bold hover:bg-opacity-90 transition-colors" onclick="event.stopPropagation();">
+                <a href="/management/tournaments/@item.Id" class="flex-grow inline-flex justify-center items-center bg-[var(--color-primary)] text-white dark:text-gray-900 py-2 px-4 rounded-xl font-bold hover:bg-opacity-90 transition-colors" data-stop-propagation>
                     Bảng Điều Khiển
                 </a>
-                <a href="/management/tournaments/@item.Id/edit" class="inline-flex justify-center items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 transition-colors" onclick="event.stopPropagation();" title="Sửa thông tin" aria-label="Sửa giải đấu @item.Name">
+                <a href="/management/tournaments/@item.Id/edit" class="inline-flex justify-center items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 transition-colors" data-stop-propagation title="Sửa thông tin" aria-label="Sửa giải đấu @item.Name">
                     <i class="bi bi-pencil-fill"></i>
                 </a>
             </div>

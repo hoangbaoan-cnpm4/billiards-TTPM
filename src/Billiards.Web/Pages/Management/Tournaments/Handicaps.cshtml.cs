@@ -51,6 +51,29 @@ namespace Billiards.Web.Pages.Management.Tournaments
             var tournament = await _context.Tournaments.FindAsync(id);
             if (tournament == null) return NotFound();
 
+            var expectedKeys = new HashSet<string>();
+            for (var stronger = 1; stronger <= tournament.NumberOfTiers; stronger++)
+            {
+                for (var weaker = stronger; weaker <= tournament.NumberOfTiers; weaker++)
+                {
+                    expectedKeys.Add($"{stronger}_{weaker}");
+                }
+            }
+
+            var minimumRace = await _context.TournamentStages
+                .Where(stage => stage.TournamentId == id && stage.UseTournamentHandicapMatrix)
+                .Select(stage => (int?)stage.Race)
+                .MinAsync() ?? int.MaxValue;
+
+            if (!expectedKeys.SetEquals(HandicapMatrix.Keys) ||
+                HandicapMatrix.Values.Any(value => value < 0 || value >= minimumRace))
+            {
+                TempData["ErrorMessage"] = minimumRace == int.MaxValue
+                    ? "Ma trận chấp không đúng cấu trúc hoặc có giá trị âm."
+                    : $"Ma trận chấp không hợp lệ. Mỗi mức chấp phải từ 0 đến {minimumRace - 1} rack.";
+                return RedirectToPage(new { id });
+            }
+
             var existingRules = await _context.TierHandicapRules
                 .Where(r => r.TournamentId == id && r.StageId == null)
                 .ToListAsync();
@@ -60,7 +83,8 @@ namespace Billiards.Web.Pages.Management.Tournaments
             foreach (var kvp in HandicapMatrix)
             {
                 var parts = kvp.Key.Split('_');
-                if (parts.Length == 2 && int.TryParse(parts[0], out int stronger) && int.TryParse(parts[1], out int weaker))
+                if (parts.Length == 2 && int.TryParse(parts[0], out int stronger) && int.TryParse(parts[1], out int weaker) &&
+                    stronger >= 1 && weaker >= stronger && weaker <= tournament.NumberOfTiers)
                 {
                     _context.TierHandicapRules.Add(new TierHandicapRule
                     {

@@ -6,7 +6,7 @@ namespace Billiards.Web.Services
 {
     public class NameNormalizationService : INameNormalizationService
     {
-        public string NormalizeName(string input)
+        public string NormalizeName(string? input)
         {
             if (string.IsNullOrWhiteSpace(input)) return string.Empty;
 

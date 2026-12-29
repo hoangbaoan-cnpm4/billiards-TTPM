@@ -27,5 +27,9 @@ namespace Billiards.Web.Domain.Entities
         public TournamentFormat Format { get; set; } = TournamentFormat.Singles;
         public ICollection<TournamentPrize> Prizes { get; set; } = new List<TournamentPrize>();
         public ICollection<TournamentSponsor> Sponsors { get; set; } = new List<TournamentSponsor>();
+
+        public DateTime? DeletedAtUtc { get; set; }
+        public string? DeletedByUserId { get; set; }
+        public TournamentStatus? StatusBeforeArchive { get; set; }
     }
 }

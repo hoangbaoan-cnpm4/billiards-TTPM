@@ -19,7 +19,7 @@ namespace Billiards.Tests.Services
         [InlineData("Đặng Thái Sơn", "đặng thái sơn")]
         [InlineData("", "")]
         [InlineData(null, "")]
-        public void NormalizeName_ShouldRemoveExtraSpacesAndLowerCase(string input, string expected)
+        public void NormalizeName_ShouldRemoveExtraSpacesAndLowerCase(string? input, string expected)
         {
             var result = _service.NormalizeName(input);
             Assert.Equal(expected, result);
