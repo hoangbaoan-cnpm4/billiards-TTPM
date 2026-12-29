@@ -34,6 +34,31 @@ public sealed class AutomaticAuditTests
     }
 
     [Fact]
+    public async Task SaveChanges_UsesAppUserNameWhenRequestIsAnonymous()
+    {
+        var httpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity())
+        };
+        await using var context = CreateContext(httpContext);
+        var user = new AppUser
+        {
+            Id = "user-1",
+            UserName = "admin",
+            NormalizedUserName = "ADMIN"
+        };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        user.AccessFailedCount = 1;
+        await context.SaveChangesAsync();
+
+        var logs = await context.AuditLogs.OrderBy(log => log.Id).ToListAsync();
+        Assert.All(logs, log => Assert.Equal("admin", log.UserName));
+        Assert.All(logs, log => Assert.Equal("user-1", log.UserId));
+    }
+
+    [Fact]
     public async Task SaveChanges_DoesNotAuditSensitiveIdentityValues()
     {
         await using var context = CreateContext();
@@ -53,9 +78,9 @@ public sealed class AutomaticAuditTests
         Assert.DoesNotContain("SecurityStamp", log.NewValuesJson ?? string.Empty);
     }
 
-    private static AppDbContext CreateContext()
+    private static AppDbContext CreateContext(HttpContext? httpContext = null)
     {
-        var httpContext = new DefaultHttpContext
+        httpContext ??= new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity(
             [

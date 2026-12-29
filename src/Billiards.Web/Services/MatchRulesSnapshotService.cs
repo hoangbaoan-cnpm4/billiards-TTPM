@@ -65,6 +65,11 @@ public sealed class MatchRulesSnapshotService : IMatchRulesSnapshotService
             match.Stage = stage;
         }
 
+        if (match.Status == MatchStatus.Scheduled)
+        {
+            match.HandicapSnapshotApplied = false;
+        }
+
         await ApplyAsync([match], stage, cancellationToken);
 
         if (!match.Player1Id.HasValue || !match.Player2Id.HasValue)
@@ -115,7 +120,12 @@ public sealed class MatchRulesSnapshotService : IMatchRulesSnapshotService
 
         if (!tiers.TryGetValue(match.Player1Id.Value, out var player1Tier) ||
             !tiers.TryGetValue(match.Player2Id.Value, out var player2Tier) ||
-            !player1Tier.HasValue || !player2Tier.HasValue || player1Tier == player2Tier)
+            !player1Tier.HasValue || !player2Tier.HasValue)
+        {
+            return;
+        }
+
+        if (player1Tier == player2Tier)
         {
             CompleteHandicapSnapshot(match, 0, 0);
             return;

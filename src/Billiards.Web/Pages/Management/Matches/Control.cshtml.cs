@@ -21,15 +21,18 @@ public class ControlModel : PageModel
     private readonly AppDbContext _context;
     private readonly IHubContext<LiveScoreHub> _hubContext;
     private readonly IMatchControlService _matchControlService;
+    private readonly IMatchRulesSnapshotService _rulesSnapshotService;
 
     public ControlModel(
         AppDbContext context,
         IHubContext<LiveScoreHub> hubContext,
-        IMatchControlService matchControlService)
+        IMatchControlService matchControlService,
+        IMatchRulesSnapshotService rulesSnapshotService)
     {
         _context = context;
         _hubContext = hubContext;
         _matchControlService = matchControlService;
+        _rulesSnapshotService = rulesSnapshotService;
     }
 
     public Match Match { get; set; } = null!;
@@ -56,6 +59,22 @@ public class ControlModel : PageModel
         Tournament = match.Tournament;
         Stage = match.Stage;
         NextBreakerEntrantId = DetermineNextBreaker(match);
+
+        if (match.Status == MatchStatus.Scheduled &&
+            match.Player1Id.HasValue &&
+            match.Player2Id.HasValue)
+        {
+            try
+            {
+                match.HandicapSnapshotApplied = false;
+                await _rulesSnapshotService.ApplyAsync([match], match.Stage);
+            }
+            catch (InvalidOperationException)
+            {
+                // Keep the stored snapshot if the current matrix cannot be applied yet.
+            }
+        }
+
         return Page();
     }
 

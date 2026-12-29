@@ -105,6 +105,7 @@
     --container-lg: 32rem;
     --container-xl: 36rem;
     --container-2xl: 42rem;
+    --container-3xl: 48rem;
     --container-4xl: 56rem;
     --container-7xl: 80rem;
     --text-xs: 0.75rem;
@@ -398,9 +399,6 @@
   .top-4 {
     top: calc(var(--spacing) * 4);
   }
-  .top-6 {
-    top: calc(var(--spacing) * 6);
-  }
   .top-16 {
     top: calc(var(--spacing) * 16);
   }
@@ -427,9 +425,6 @@
   }
   .right-4 {
     right: calc(var(--spacing) * 4);
-  }
-  .right-6 {
-    right: calc(var(--spacing) * 6);
   }
   .-bottom-32 {
     bottom: calc(var(--spacing) * -32);
@@ -1055,6 +1050,9 @@
   .max-w-2xl {
     max-width: var(--container-2xl);
   }
+  .max-w-3xl {
+    max-width: var(--container-3xl);
+  }
   .max-w-4xl {
     max-width: var(--container-4xl);
   }
@@ -1073,8 +1071,8 @@
   .max-w-\[200px\] {
     max-width: 200px;
   }
-  .max-w-\[400px\] {
-    max-width: 400px;
+  .max-w-\[min\(100\%\,22rem\)\] {
+    max-width: min(100%, 22rem);
   }
   .max-w-full {
     max-width: 100%;
@@ -1198,6 +1196,9 @@
   .scroll-pt-24 {
     scroll-padding-top: calc(var(--spacing) * 24);
   }
+  .list-disc {
+    list-style-type: disc;
+  }
   .grid-cols-1 {
     grid-template-columns: repeat(1, minmax(0, 1fr));
   }
@@ -1320,11 +1321,6 @@
     --tw-space-x-reverse: 0;
     margin-inline-start: calc(calc(var(--spacing) * 4) * var(--tw-space-x-reverse));
     margin-inline-end: calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-x-reverse)));
-  }
-  :where(.space-x-6 > :not(:last-child)) {
-    --tw-space-x-reverse: 0;
-    margin-inline-start: calc(calc(var(--spacing) * 6) * var(--tw-space-x-reverse));
-    margin-inline-end: calc(calc(var(--spacing) * 6) * calc(1 - var(--tw-space-x-reverse)));
   }
   :where(.space-x-8 > :not(:last-child)) {
     --tw-space-x-reverse: 0;
@@ -2079,6 +2075,9 @@
   .px-8 {
     padding-inline: calc(var(--spacing) * 8);
   }
+  .px-10 {
+    padding-inline: calc(var(--spacing) * 10);
+  }
   .py-0 {
     padding-block: 0px;
   }
@@ -2317,8 +2316,8 @@
   .text-\[10px\] {
     font-size: 10px;
   }
-  .text-\[clamp\(6rem\,18vw\,16rem\)\] {
-    font-size: clamp(6rem, 18vw, 16rem);
+  .text-\[clamp\(4\.5rem\,16vw\,12rem\)\] {
+    font-size: clamp(4.5rem, 16vw, 12rem);
   }
   .leading-6 {
     --tw-leading: calc(var(--spacing) * 6);
@@ -2377,6 +2376,9 @@
   }
   .text-wrap {
     text-wrap: wrap;
+  }
+  .break-words {
+    overflow-wrap: break-word;
   }
   .whitespace-nowrap {
     white-space: nowrap;
@@ -3208,6 +3210,12 @@
     opacity: 50%;
   }
   @media (width >= 40rem) {
+    .sm\:top-6 {
+      top: calc(var(--spacing) * 6);
+    }
+    .sm\:right-6 {
+      right: calc(var(--spacing) * 6);
+    }
     .sm\:mx-0 {
       margin-inline: 0px;
     }
@@ -3249,6 +3257,9 @@
     }
     .sm\:w-10 {
       width: calc(var(--spacing) * 10);
+    }
+    .sm\:w-32 {
+      width: calc(var(--spacing) * 32);
     }
     .sm\:w-auto {
       width: auto;
@@ -3313,6 +3324,12 @@
     .sm\:justify-end {
       justify-content: flex-end;
     }
+    .sm\:gap-3 {
+      gap: calc(var(--spacing) * 3);
+    }
+    .sm\:gap-6 {
+      gap: calc(var(--spacing) * 6);
+    }
     .sm\:p-0 {
       padding: 0px;
     }
@@ -3322,11 +3339,17 @@
     .sm\:p-8 {
       padding: calc(var(--spacing) * 8);
     }
+    .sm\:px-4 {
+      padding-inline: calc(var(--spacing) * 4);
+    }
     .sm\:px-6 {
       padding-inline: calc(var(--spacing) * 6);
     }
     .sm\:px-12 {
       padding-inline: calc(var(--spacing) * 12);
+    }
+    .sm\:px-14 {
+      padding-inline: calc(var(--spacing) * 14);
     }
     .sm\:pb-4 {
       padding-bottom: calc(var(--spacing) * 4);
@@ -3336,6 +3359,14 @@
     }
     .sm\:align-middle {
       vertical-align: middle;
+    }
+    .sm\:text-3xl {
+      font-size: var(--text-3xl);
+      line-height: var(--tw-leading, var(--text-3xl--line-height));
+    }
+    .sm\:text-lg {
+      font-size: var(--text-lg);
+      line-height: var(--tw-leading, var(--text-lg--line-height));
     }
     .sm\:text-sm {
       font-size: var(--text-sm);
@@ -3351,9 +3382,6 @@
     }
     .md\:col-span-3 {
       grid-column: span 3 / span 3;
-    }
-    .md\:my-0 {
-      margin-block: 0px;
     }
     .md\:mt-8 {
       margin-top: calc(var(--spacing) * 8);
@@ -3403,11 +3431,11 @@
     .md\:gap-6 {
       gap: calc(var(--spacing) * 6);
     }
-    .md\:gap-16 {
-      gap: calc(var(--spacing) * 16);
-    }
     .md\:rounded-3xl {
       border-radius: var(--radius-3xl);
+    }
+    .md\:p-8 {
+      padding: calc(var(--spacing) * 8);
     }
     .md\:p-12 {
       padding: calc(var(--spacing) * 12);
@@ -3466,6 +3494,12 @@
     .lg\:col-span-8 {
       grid-column: span 8 / span 8;
     }
+    .lg\:my-0 {
+      margin-block: 0px;
+    }
+    .lg\:max-w-\[400px\] {
+      max-width: 400px;
+    }
     .lg\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -3478,11 +3512,25 @@
     .lg\:grid-cols-12 {
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
+    .lg\:flex-row {
+      flex-direction: row;
+    }
+    .lg\:gap-10 {
+      gap: calc(var(--spacing) * 10);
+    }
     .lg\:p-8 {
       padding: calc(var(--spacing) * 8);
     }
     .lg\:px-8 {
       padding-inline: calc(var(--spacing) * 8);
+    }
+    .lg\:text-4xl {
+      font-size: var(--text-4xl);
+      line-height: var(--tw-leading, var(--text-4xl--line-height));
+    }
+    .lg\:text-5xl {
+      font-size: var(--text-5xl);
+      line-height: var(--tw-leading, var(--text-5xl--line-height));
     }
   }
   @media (width >= 80rem) {
@@ -3491,6 +3539,13 @@
     }
     .xl\:grid-cols-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .xl\:gap-16 {
+      gap: calc(var(--spacing) * 16);
+    }
+    .xl\:text-5xl {
+      font-size: var(--text-5xl);
+      line-height: var(--tw-leading, var(--text-5xl--line-height));
     }
   }
   :where(.dark\:divide-gray-700:where(.dark, .dark *) > :not(:last-child)) {
@@ -3994,6 +4049,16 @@
   .dark\:focus\:ring-\[var\(--color-primary\)\]:where(.dark, .dark *):focus {
     --tw-ring-color: var(--color-primary);
   }
+}
+.rules-content pre, .rules-content code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+}
+.rules-content pre {
+  background: transparent;
+  padding: 0;
+  margin: 0;
 }
 @layer base {
   :root {

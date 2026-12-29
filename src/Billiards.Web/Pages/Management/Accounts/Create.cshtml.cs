@@ -30,7 +30,7 @@ namespace Billiards.Web.Pages.Management.Accounts
             public string Username { get; set; } = string.Empty;
 
             [Required(ErrorMessage = "Mật khẩu không được để trống")]
-            [StringLength(100, MinimumLength = 12)]
+            [StringLength(100, MinimumLength = 12, ErrorMessage = "Mật khẩu phải có ít nhất 12 ký tự")]
             [DataType(DataType.Password)]
             public string Password { get; set; } = string.Empty;
 
@@ -39,7 +39,7 @@ namespace Billiards.Web.Pages.Management.Accounts
 
             [DataType(DataType.Password)]
             [Display(Name = "Xác nhận mật khẩu")]
-            [Required]
+            [Required(ErrorMessage = "Xác nhận mật khẩu không được để trống")]
             [Compare("Password", ErrorMessage = "Mật khẩu và mật khẩu xác nhận không khớp.")]
             public string ConfirmPassword { get; set; } = string.Empty;
         }

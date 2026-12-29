@@ -51,11 +51,11 @@ namespace Billiards.Web.Pages.Management.Tournaments
             public int? ParticipantsToAdvancePerGroup { get; set; }
 
             [Range(1, int.MaxValue)]
-            public int Race { get; set; } = 7;
+            public int Race { get; set; } = 5;
             public bool HasThirdPlaceMatch { get; set; } = false;
 
             [EnumDataType(typeof(BreakRule))]
-            public BreakRule BreakRule { get; set; } = BreakRule.AlternateBreaks;
+            public BreakRule BreakRule { get; set; } = BreakRule.WinnerBreaks;
             public bool UseTournamentHandicapMatrix { get; set; } = true;
             public bool WinByTwo { get; set; } = false;
             [Range(1, int.MaxValue)]
@@ -87,6 +87,19 @@ namespace Billiards.Web.Pages.Management.Tournaments
             SmartSuggestion = GenerateSmartSuggestion(EntrantCount);
 
             Input.Sequence = Stages.Count + 1;
+            if (Stages.LastOrDefault() is { } lastStage)
+            {
+                Input.Race = lastStage.Race;
+                Input.BreakRule = lastStage.BreakRule;
+                Input.UseTournamentHandicapMatrix = lastStage.UseTournamentHandicapMatrix;
+                Input.WinByTwo = lastStage.WinByTwo;
+                Input.MaxRace = lastStage.MaxRace ?? lastStage.Race;
+                Input.PointsForWin = lastStage.PointsForWin;
+                Input.PointsForDraw = lastStage.PointsForDraw;
+                Input.PointsForLoss = lastStage.PointsForLoss;
+                Input.PointsForWalkover = lastStage.PointsForWalkover;
+                Input.TieBreakerRule = lastStage.TieBreakerRule;
+            }
 
             return Page();
         }

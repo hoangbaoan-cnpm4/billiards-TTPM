@@ -190,12 +190,19 @@
 
     @if (Model.Match.Status == MatchStatus.Scheduled)
     {
-        <p class="text-gray-500 dark:text-gray-400 font-medium mb-6">Bắt đầu trận đấu trước khi nhập tỷ số và thống kê.</p>
-        <form method="post" asp-page-handler="StartMatch" asp-route-id="@Model.Match.Id" asp-route-version="@Model.Match.Version">
-            <button type="submit" class="inline-flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-4 px-8 rounded-full font-bold shadow-md hover:bg-opacity-90 hover:scale-105 transition-all text-lg">
-                <i class="bi bi-play-circle-fill"></i> BẮT ĐẦU TRẬN ĐẤU
-            </button>
-        </form>
+        if (!Model.Match.Player1Id.HasValue || !Model.Match.Player2Id.HasValue)
+        {
+            <p class="text-gray-500 dark:text-gray-400 font-medium mb-2">Trận này chưa đủ hai vận động viên nên chưa thể bắt đầu.</p>
+        }
+        else
+        {
+            <p class="text-gray-500 dark:text-gray-400 font-medium mb-6">Bắt đầu trận đấu trước khi nhập tỷ số và thống kê.</p>
+            <form method="post" asp-page-handler="StartMatch" asp-route-id="@Model.Match.Id" asp-route-version="@Model.Match.Version">
+                <button type="submit" class="inline-flex justify-center items-center gap-2 bg-[var(--color-primary)] text-white dark:text-gray-900 py-4 px-8 rounded-full font-bold shadow-md hover:bg-opacity-90 hover:scale-105 transition-all text-lg">
+                    <i class="bi bi-play-circle-fill"></i> BẮT ĐẦU TRẬN ĐẤU
+                </button>
+            </form>
+        }
     }
     else if (Model.Match.Status == MatchStatus.InProgress)
     {

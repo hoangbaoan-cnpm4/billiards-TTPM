@@ -1,8 +1,39 @@
 @page
 @model PrivacyModel
 @{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "Chính sách bảo mật";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<article class="tactile-card rounded-xl p-6 md:p-8 max-w-3xl mx-auto">
+    <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4">Chính sách bảo mật</h1>
+    <p class="text-gray-600 dark:text-gray-300 mb-6">
+        Billiards TTPM là hệ thống nội bộ để tổ chức giải Pool, công bố lịch thi đấu, kết quả và bảng xếp hạng.
+        Trang này mô tả dữ liệu được lưu và cách hệ thống sử dụng dữ liệu đó.
+    </p>
+
+    <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Dữ liệu được lưu</h2>
+    <ul class="list-disc pl-6 space-y-2 text-gray-700 dark:text-gray-300 mb-6">
+        <li>Tên vận động viên, rating, lịch sử trận đấu và kết quả giải.</li>
+        <li>Thông tin đăng ký giải do người tham gia gửi, gồm tên đăng ký và lựa chọn hồ sơ đã có.</li>
+        <li>Tài khoản vận hành gồm tên đăng nhập, vai trò và nhật ký thao tác quản trị.</li>
+        <li>Cookie phiên đăng nhập cho tài khoản Admin, Referee và Viewer.</li>
+    </ul>
+
+    <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Mục đích sử dụng</h2>
+    <ul class="list-disc pl-6 space-y-2 text-gray-700 dark:text-gray-300 mb-6">
+        <li>Tổ chức giải, chia bảng, tính handicap, ghi nhận tỷ số và xếp hạng.</li>
+        <li>Công khai lịch, kết quả, bracket và bảng xếp hạng cho người xem.</li>
+        <li>Bảo vệ khu vực quản trị và truy vết các thay đổi dữ liệu.</li>
+    </ul>
+
+    <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Phạm vi công khai</h2>
+    <p class="text-gray-700 dark:text-gray-300 mb-6">
+        Tên vận động viên, kết quả thi đấu và rating được hiển thị công khai trên các trang giải, live score và bảng xếp hạng.
+        Vận động viên không cần tạo tài khoản để xem thông tin hoặc đăng ký giải.
+    </p>
+
+    <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Liên hệ</h2>
+    <p class="text-gray-700 dark:text-gray-300">
+        Nếu cần chỉnh sửa hoặc gộp hồ sơ vận động viên, hãy liên hệ Ban tổ chức hoặc tài khoản Admin của hệ thống.
+    </p>
+</article>

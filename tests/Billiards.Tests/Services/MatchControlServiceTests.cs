@@ -93,6 +93,24 @@ public sealed class MatchControlServiceTests
     }
 
     [Fact]
+    public async Task StartAsync_recomputes_handicap_when_previous_snapshot_was_zero()
+    {
+        using var context = CreateContext();
+        var match = await SeedMatchAsync(context, MatchStatus.Scheduled, race: 5, player1Tier: 1, player2Tier: 3, handicap: 2);
+        match.HandicapSnapshotApplied = true;
+        match.Player1HandicapRacks = 0;
+        match.Player2HandicapRacks = 0;
+        await context.SaveChangesAsync();
+        var service = CreateService(context);
+
+        var result = await service.StartAsync(match.Id, match.Version);
+
+        Assert.True(result.Success);
+        Assert.Equal(2, match.Player2HandicapRacks);
+        Assert.Equal(2, match.Player2Score);
+    }
+
+    [Fact]
     public async Task StartAsync_does_not_apply_handicap_when_stage_disables_the_matrix()
     {
         using var context = CreateContext();

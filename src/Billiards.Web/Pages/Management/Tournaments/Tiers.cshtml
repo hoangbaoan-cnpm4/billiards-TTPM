@@ -72,6 +72,8 @@
                         <th class="px-6 py-4">Vận động viên</th>
                         <th class="px-6 py-4">Rating lúc chốt</th>
                         <th class="px-6 py-4">Số trận lúc chốt</th>
+                        <th class="px-6 py-4">Rating hiện tại</th>
+                        <th class="px-6 py-4">Số trận hiện tại</th>
                         <th class="px-6 py-4">Tier Đề xuất (Máy)</th>
                         <th class="px-6 py-4 w-40">Tier Chính thức</th>
                         <th class="px-6 py-4 w-28 text-right">Thao tác</th>
@@ -100,14 +102,16 @@
                                 else if (entrant.Athlete != null)
                                 {
                                     <strong class="text-gray-900 dark:text-white">@entrant?.Athlete?.DisplayName</strong>
-                                    @if (entrant?.Athlete?.IsNewbie == true)
+                                    @if ((entrant?.RatedMatchCountSnapshot ?? entrant?.Athlete?.RatedMatchCount ?? 0) < 10)
                                     {
                                         <span class="inline-flex items-center ml-2 px-2 py-0.5 rounded text-xs font-bold bg-secondary/10 text-secondary dark:bg-secondary/20 dark:text-secondary">Mới</span>
                                     }
                                 }
                             </td>
-                            <td class="px-6 py-4 font-mono font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@(entrant?.RatingSnapshot)</td>
-                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400 font-medium">@(entrant?.RatedMatchCountSnapshot)</td>
+                            <td class="px-6 py-4 font-mono font-bold text-[var(--color-primary)] dark:text-[var(--color-tertiary)]">@(entrant?.RatingSnapshot ?? entrant?.Athlete?.GlobalRating)</td>
+                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400 font-medium">@(entrant?.RatedMatchCountSnapshot ?? entrant?.Athlete?.RatedMatchCount)</td>
+                            <td class="px-6 py-4 font-mono font-bold text-gray-800 dark:text-gray-200">@(entrant?.Athlete?.GlobalRating)</td>
+                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400 font-medium">@(entrant?.Athlete?.RatedMatchCount)</td>
                             <td class="px-6 py-4">
                                 @if (entrant?.ProposedTier is int proposedTier)
                                 {

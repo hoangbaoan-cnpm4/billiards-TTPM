@@ -126,10 +126,11 @@ namespace Billiards.Web.Data
             var user = httpContext.User;
             foreach (var snapshot in snapshots)
             {
+                var (userId, userName) = ResolveAuditActor(user, snapshot);
                 AuditLogs.Add(new AuditLog
                 {
-                    UserId = user.FindFirstValue(ClaimTypes.NameIdentifier),
-                    UserName = user.Identity?.Name ?? "Anonymous",
+                    UserId = userId,
+                    UserName = userName,
                     EntityType = snapshot.Entry.Metadata.ClrType.Name,
                     EntityId = GetPrimaryKey(snapshot.Entry),
                     Action = snapshot.State switch
@@ -150,6 +151,23 @@ namespace Billiards.Web.Data
                     CreatedAtUtc = DateTime.UtcNow
                 });
             }
+        }
+
+        private static (string? UserId, string UserName) ResolveAuditActor(ClaimsPrincipal user, MutationSnapshot snapshot)
+        {
+            var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+            var userName = user.Identity?.Name;
+            if (!string.IsNullOrWhiteSpace(userName))
+            {
+                return (userId, userName);
+            }
+
+            if (snapshot.Entry.Entity is AppUser appUser)
+            {
+                return (appUser.Id, string.IsNullOrWhiteSpace(appUser.UserName) ? "Anonymous" : appUser.UserName);
+            }
+
+            return (userId, "Anonymous");
         }
 
         private static string SerializeValues(EntityEntry entry, bool useOriginalValues)

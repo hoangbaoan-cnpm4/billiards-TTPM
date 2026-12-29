@@ -34,10 +34,16 @@ namespace Billiards.Web.Pages.Management.Accounts
         public string CurrentUserId { get; set; } = string.Empty;
         public HashSet<string> ProtectedAdminUserIds { get; set; } = new(StringComparer.Ordinal);
         public List<Athlete> Athletes { get; set; } = new();
+        public Dictionary<string, string> UserRoles { get; set; } = new(StringComparer.Ordinal);
 
         public async Task<IActionResult> OnGetAsync()
         {
             Users = await _userManager.Users.ToListAsync();
+            foreach (var user in Users)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+                UserRoles[user.Id] = roles.Count == 0 ? "—" : string.Join(", ", roles.OrderBy(role => role));
+            }
             Athletes = await _context.Athletes
                 .AsNoTracking()
                 .Where(athlete => !athlete.IsMerged && athlete.IsActive)

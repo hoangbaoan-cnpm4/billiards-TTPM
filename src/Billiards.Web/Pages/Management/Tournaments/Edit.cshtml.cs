@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Billiards.Web.Data;
 using Billiards.Web.Domain.Entities;
 using Billiards.Web.Domain.Enums;
+using Billiards.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +12,12 @@ namespace Billiards.Web.Pages.Management.Tournaments
     public class EditModel : PageModel
     {
         private readonly AppDbContext _context;
+        private readonly TournamentTimeZone _tournamentTimeZone;
 
-        public EditModel(AppDbContext context)
+        public EditModel(AppDbContext context, TournamentTimeZone tournamentTimeZone)
         {
             _context = context;
+            _tournamentTimeZone = tournamentTimeZone;
         }
 
         [BindProperty]
@@ -71,11 +74,11 @@ namespace Billiards.Web.Pages.Management.Tournaments
             public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
             {
                 if (RegistrationCloseAtUtc <= RegistrationOpenAtUtc)
-                    yield return new ValidationResult("Registration close time must be after open time.", [nameof(RegistrationCloseAtUtc)]);
-                if (ExpectedStartDate.HasValue && ExpectedStartDate.Value < RegistrationCloseAtUtc)
-                    yield return new ValidationResult("Expected start time cannot be before registration closes.", [nameof(ExpectedStartDate)]);
-                if (ExpectedEndDate.HasValue && ExpectedStartDate.HasValue && ExpectedEndDate.Value < ExpectedStartDate.Value)
-                    yield return new ValidationResult("Expected end time cannot be before expected start time.", [nameof(ExpectedEndDate)]);
+                    yield return new ValidationResult("Thời gian đóng đăng ký phải sau thời gian mở đăng ký.", [nameof(RegistrationCloseAtUtc)]);
+                if (ExpectedStartDate.HasValue && ExpectedStartDate.Value.Date < RegistrationCloseAtUtc.Date)
+                    yield return new ValidationResult("Ngày bắt đầu dự kiến không được trước ngày đóng đăng ký.", [nameof(ExpectedStartDate)]);
+                if (ExpectedEndDate.HasValue && ExpectedStartDate.HasValue && ExpectedEndDate.Value.Date < ExpectedStartDate.Value.Date)
+                    yield return new ValidationResult("Ngày kết thúc dự kiến không được trước ngày bắt đầu.", [nameof(ExpectedEndDate)]);
             }
         }
 
@@ -95,10 +98,10 @@ namespace Billiards.Web.Pages.Management.Tournaments
                 Format = tournament.Format,
                 ShortDescription = tournament.ShortDescription,
                 RulesContent = tournament.RulesContent,
-                RegistrationOpenAtUtc = tournament.RegistrationOpenAtUtc.ToLocalTime(),
-                RegistrationCloseAtUtc = tournament.RegistrationCloseAtUtc.ToLocalTime(),
-                ExpectedStartDate = tournament.ExpectedStartDate?.ToLocalTime(),
-                ExpectedEndDate = tournament.ExpectedEndDate?.ToLocalTime(),
+                RegistrationOpenAtUtc = _tournamentTimeZone.ToLocal(tournament.RegistrationOpenAtUtc),
+                RegistrationCloseAtUtc = _tournamentTimeZone.ToLocal(tournament.RegistrationCloseAtUtc),
+                ExpectedStartDate = ToLocalDate(tournament.ExpectedStartDate),
+                ExpectedEndDate = ToLocalDate(tournament.ExpectedEndDate),
                 MaxParticipants = tournament.MaxParticipants,
                 IsRated = tournament.IsRated,
                 NumberOfTiers = tournament.NumberOfTiers,
@@ -146,10 +149,10 @@ namespace Billiards.Web.Pages.Management.Tournaments
             tournament.Format = Input.Format;
             tournament.ShortDescription = Input.ShortDescription;
             tournament.RulesContent = Input.RulesContent;
-            tournament.RegistrationOpenAtUtc = Input.RegistrationOpenAtUtc.ToUniversalTime();
-            tournament.RegistrationCloseAtUtc = Input.RegistrationCloseAtUtc.ToUniversalTime();
-            tournament.ExpectedStartDate = Input.ExpectedStartDate?.ToUniversalTime();
-            tournament.ExpectedEndDate = Input.ExpectedEndDate?.ToUniversalTime();
+            tournament.RegistrationOpenAtUtc = _tournamentTimeZone.ToUtc(Input.RegistrationOpenAtUtc);
+            tournament.RegistrationCloseAtUtc = _tournamentTimeZone.ToUtc(Input.RegistrationCloseAtUtc);
+            tournament.ExpectedStartDate = ToStoredDate(Input.ExpectedStartDate);
+            tournament.ExpectedEndDate = ToStoredDate(Input.ExpectedEndDate);
             tournament.MaxParticipants = Input.MaxParticipants;
             tournament.IsRated = Input.IsRated;
             // Only allow changing tiers if no tier configuration has been heavily done, but for now we just update it.
@@ -160,6 +163,12 @@ namespace Billiards.Web.Pages.Management.Tournaments
 
             return RedirectToPage("./Details", new { id = tournament.Id });
         }
+
+        private DateTime? ToLocalDate(DateTime? value) =>
+            value.HasValue ? _tournamentTimeZone.ToLocal(value.Value).Date : null;
+
+        private static DateTime? ToStoredDate(DateTime? value) =>
+            value.HasValue ? DateTime.SpecifyKind(value.Value.Date, DateTimeKind.Utc) : null;
 
         private void ValidateProductionFormat()
         {

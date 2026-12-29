@@ -33,4 +33,33 @@ public sealed class MarkdownServiceTests
 
         Assert.DoesNotContain("javascript:", html, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void ToSafeHtml_UnwrapsPastedIndentedRuleLines()
+    {
+        var html = _service.ToSafeHtml("I. ĐỐI TƯỢNG\n    Đối tượng tham gia thi đấu\n    Đăng ký thi đấu");
+
+        Assert.DoesNotContain("<pre>", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Đối tượng tham gia thi đấu", html);
+        Assert.Contains("Đăng ký thi đấu", html);
+    }
+
+    [Fact]
+    public void ToSafeHtml_CollapsesLooseListMarkersFromPastedRules()
+    {
+        var html = _service.ToSafeHtml("1.        Đối tượng tham gia thi đấu\n-        Vận động viên");
+
+        Assert.DoesNotContain("<pre>", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Đối tượng tham gia thi đấu", html);
+        Assert.Contains("Vận động viên", html);
+    }
+
+    [Fact]
+    public void ToSafeHtml_KeepsFencedCodeBlocks()
+    {
+        var html = _service.ToSafeHtml("```\n    giữ nguyên\n```");
+
+        Assert.Contains("<pre>", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("giữ nguyên", html);
+    }
 }

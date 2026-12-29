@@ -625,6 +625,8 @@ public sealed class MatchControlService : IMatchControlService
                 {
                     nextMatch.Player2Id = match.WinnerId;
                 }
+
+                await ApplyRulesIfReadyAsync(nextMatch);
             }
         }
 
@@ -642,10 +644,31 @@ public sealed class MatchControlService : IMatchControlService
                 {
                     nextLoserMatch.Player2Id = loserId;
                 }
+
+                await ApplyRulesIfReadyAsync(nextLoserMatch);
             }
         }
 
         await ResolveDependentByesAsync(match);
+    }
+
+    private async Task ApplyRulesIfReadyAsync(Match match)
+    {
+        if (match.Status != MatchStatus.Scheduled ||
+            !match.Player1Id.HasValue ||
+            !match.Player2Id.HasValue)
+        {
+            return;
+        }
+
+        var stage = match.Stage ?? await _context.TournamentStages.FindAsync(match.StageId);
+        if (stage is null)
+        {
+            return;
+        }
+
+        match.HandicapSnapshotApplied = false;
+        await _rulesSnapshotService.ApplyAsync([match], stage);
     }
 
     private async Task ResolveDependentByesAsync(Match source)

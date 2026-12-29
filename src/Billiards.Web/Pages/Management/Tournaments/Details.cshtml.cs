@@ -13,17 +13,26 @@ namespace Billiards.Web.Pages.Management.Tournaments
     {
         private readonly AppDbContext _context;
         private readonly ITournamentArchiveService _archiveService;
+        private readonly TournamentTimeZone _tournamentTimeZone;
 
-        public DetailsModel(AppDbContext context, ITournamentArchiveService archiveService)
+        public DetailsModel(
+            AppDbContext context,
+            ITournamentArchiveService archiveService,
+            TournamentTimeZone tournamentTimeZone)
         {
             _context = context;
             _archiveService = archiveService;
+            _tournamentTimeZone = tournamentTimeZone;
         }
 
         public Tournament Tournament { get; set; } = null!;
         public int PendingRegistrationsCount { get; set; }
         public int EntrantsCount { get; set; }
         public int StagesCount { get; set; }
+        public DateTime RegistrationOpenLocal { get; set; }
+        public DateTime RegistrationCloseLocal { get; set; }
+        public DateTime? ExpectedStartLocal { get; set; }
+        public DateTime? ExpectedEndLocal { get; set; }
 
         public async Task<IActionResult> OnGetAsync(int id)
         {
@@ -31,6 +40,14 @@ namespace Billiards.Web.Pages.Management.Tournaments
             if (tournament == null) return NotFound();
 
             Tournament = tournament;
+            RegistrationOpenLocal = _tournamentTimeZone.ToLocal(tournament.RegistrationOpenAtUtc);
+            RegistrationCloseLocal = _tournamentTimeZone.ToLocal(tournament.RegistrationCloseAtUtc);
+            ExpectedStartLocal = tournament.ExpectedStartDate.HasValue
+                ? _tournamentTimeZone.ToLocal(tournament.ExpectedStartDate.Value).Date
+                : null;
+            ExpectedEndLocal = tournament.ExpectedEndDate.HasValue
+                ? _tournamentTimeZone.ToLocal(tournament.ExpectedEndDate.Value).Date
+                : null;
 
             PendingRegistrationsCount = await _context.RegistrationRequests
                 .CountAsync(r => r.TournamentId == id && r.Status == Domain.Enums.RegistrationRequestStatus.Pending);

@@ -1,6 +1,7 @@
 @page "/account/access-denied"
 @{
     ViewData["Title"] = "Không đủ quyền truy cập";
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
 }
 
 <div class="flex justify-center items-center mt-12 mb-20 px-4">
@@ -10,7 +11,14 @@
                 <i class="bi bi-shield-exclamation text-5xl text-error"></i>
                 <h1 class="mt-4 text-2xl font-extrabold text-gray-900 dark:text-white">Không đủ quyền truy cập</h1>
                 <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                    Tài khoản của bạn đã đăng nhập nhưng không có quyền mở khu vực này.
+                    @if (isAuthenticated)
+                    {
+                        <text>Tài khoản của bạn đã đăng nhập nhưng không có quyền mở khu vực này.</text>
+                    }
+                    else
+                    {
+                        <text>Bạn cần đăng nhập bằng tài khoản có quyền phù hợp để mở khu vực này.</text>
+                    }
                 </p>
             </div>
 
@@ -22,11 +30,20 @@
                     <a href="/" hx-boost="false" class="inline-flex justify-center items-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-3 font-bold text-white dark:text-gray-900 transition-colors hover:bg-opacity-90">
                         <i class="bi bi-house"></i> Về trang chủ
                     </a>
-                    <form asp-page="/Account/Logout" method="post" hx-boost="false">
-                        <button type="submit" class="inline-flex w-full justify-center items-center gap-2 rounded-xl border border-error px-5 py-3 font-bold text-error transition-colors hover:bg-error hover:text-white">
-                            <i class="bi bi-box-arrow-right"></i> Đăng xuất
-                        </button>
-                    </form>
+                    @if (isAuthenticated)
+                    {
+                        <form asp-page="/Account/Logout" method="post" hx-boost="false">
+                            <button type="submit" class="inline-flex w-full justify-center items-center gap-2 rounded-xl border border-error px-5 py-3 font-bold text-error transition-colors hover:bg-error hover:text-white">
+                                <i class="bi bi-box-arrow-right"></i> Đăng xuất
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a href="/account/login" hx-boost="false" class="inline-flex justify-center items-center gap-2 rounded-xl border border-[var(--color-primary)] px-5 py-3 font-bold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary)] hover:text-white">
+                            <i class="bi bi-box-arrow-in-right"></i> Đăng nhập
+                        </a>
+                    }
                 </div>
             </div>
         </div>

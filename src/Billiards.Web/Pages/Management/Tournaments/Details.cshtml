@@ -134,7 +134,7 @@
             
             <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thời gian đăng ký</dt>
             <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
-                @Model.Tournament.RegistrationOpenAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm") - @Model.Tournament.RegistrationCloseAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                @Model.RegistrationOpenLocal.ToString("dd/MM/yyyy HH:mm") - @Model.RegistrationCloseLocal.ToString("dd/MM/yyyy HH:mm")
             </dd>
             
             <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thể thức thi đấu</dt>
@@ -144,7 +144,7 @@
 
             <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Thi đấu dự kiến</dt>
             <dd class="md:col-span-3 text-gray-900 dark:text-white font-medium">
-                @(Model.Tournament.ExpectedStartDate?.ToString("dd/MM/yyyy") ?? "Chưa rõ") đến @(Model.Tournament.ExpectedEndDate?.ToString("dd/MM/yyyy") ?? "Chưa rõ")
+                @(Model.ExpectedStartLocal?.ToString("dd/MM/yyyy") ?? "Chưa rõ") đến @(Model.ExpectedEndLocal?.ToString("dd/MM/yyyy") ?? "Chưa rõ")
             </dd>
             
             <dt class="md:col-span-1 text-sm font-bold text-gray-500 dark:text-gray-400 self-center">Người tham gia</dt>

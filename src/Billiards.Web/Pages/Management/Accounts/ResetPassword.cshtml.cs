@@ -30,13 +30,13 @@ namespace Billiards.Web.Pages.Management.Accounts
             public string UserId { get; set; } = string.Empty;
 
             [Required(ErrorMessage = "Mật khẩu mới không được để trống")]
-            [StringLength(100, MinimumLength = 12)]
+            [StringLength(100, MinimumLength = 12, ErrorMessage = "Mật khẩu phải có ít nhất 12 ký tự")]
             [DataType(DataType.Password)]
             public string NewPassword { get; set; } = string.Empty;
 
             [DataType(DataType.Password)]
             [Display(Name = "Xác nhận mật khẩu mới")]
-            [Required]
+            [Required(ErrorMessage = "Xác nhận mật khẩu không được để trống")]
             [Compare("NewPassword", ErrorMessage = "Mật khẩu và mật khẩu xác nhận không khớp.")]
             public string ConfirmPassword { get; set; } = string.Empty;
         }

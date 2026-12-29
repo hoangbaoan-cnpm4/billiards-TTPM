@@ -311,6 +311,22 @@ if (!appHost.Environment.IsDevelopment())
     appHost.UseHsts();
 }
 
+appHost.UseStatusCodePages(async statusContext =>
+{
+    var httpContext = statusContext.HttpContext;
+    if (httpContext.Response.StatusCode != StatusCodes.Status404NotFound ||
+        httpContext.Request.Path.StartsWithSegments("/not-found"))
+    {
+        return;
+    }
+
+    httpContext.Request.Path = "/not-found";
+    httpContext.Request.QueryString = QueryString.Empty;
+    httpContext.Request.Method = HttpMethods.Get;
+    httpContext.SetEndpoint(null);
+    httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+    await statusContext.Next(httpContext);
+});
 appHost.UseHttpsRedirection();
 appHost.UseRouting();
 
